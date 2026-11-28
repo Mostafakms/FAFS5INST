@@ -2002,14 +2002,48 @@ export default function HomeRoute() {
           ? ffs.reduce((sum, x) => sum + x.ff.progress[i], 0) / ffs.length
           : 0,
       ),
+      ranked: ffs
+        .map((x) => ({
+          b: x.b,
+          progress: firefightingProgressOf(x.ff),
+          units: x.ff.units.length,
+          status: x.status,
+        }))
+        .sort((a, b) => b.progress - a.progress),
+      unitsTotal: ffs.reduce((sum, x) => sum + x.ff.units.length, 0),
+      unitsDone: ffs.reduce(
+        (sum, x) =>
+          sum +
+          x.ff.units.filter((u) => unitProgressOf(u, x.ff.actWeights) >= 99.95)
+            .length,
+        0,
+      ),
       combined:
         alarm * OVERALL_WEIGHTS.alarm + avg * OVERALL_WEIGHTS.firefighting,
       types: FIREFIGHTING_TYPES.map((type) => {
         const list = ffs.filter((x) => x.ff.types.includes(type));
+        const typeUnits = list.flatMap((x) =>
+          x.ff.units
+            .filter((u) => u.type === type)
+            .map((u) => ({ u, w: x.ff.actWeights })),
+        );
         return {
           type,
           count: list.length,
           finished: list.filter((x) => x.status === "Finished").length,
+          units: typeUnits.length,
+          unitsDone: typeUnits.filter(
+            (t) => unitProgressOf(t.u, t.w) >= 99.95,
+          ).length,
+          avg: typeUnits.length
+            ? weightedAvg(
+                typeUnits.map((t) => unitProgressOf(t.u, t.w)),
+                typeUnits.map((t) => t.u.weight),
+              )
+            : list.length
+              ? list.reduce((sum, x) => sum + firefightingProgressOf(x.ff), 0) /
+                list.length
+              : 0,
         };
       }),
     };
@@ -2887,114 +2921,379 @@ export default function HomeRoute() {
                   )}
                   {dashTab === "Firefighting" && (
                     <>
-                      <section className="grid gap-3 sm:grid-cols-2">
-                        <div className="rounded-xl border border-slate-200 bg-white p-4">
-                          <div className="text-[11px] font-semibold text-slate-500">
-                            Firefighting progress
+                      <section className="grid gap-4 lg:grid-cols-[minmax(240px,300px)_1fr]">
+                        <div className="relative overflow-hidden rounded-xl bg-[#142b3c] p-5 text-white shadow-[0_4px_16px_rgba(20,43,60,0.12)]">
+                          <div className="absolute -right-5 -top-10 h-32 w-32 rounded-full border-[18px] border-white/[0.04]" />
+                          <div className="flex items-center justify-between">
+                            <span className="text-[11px] font-semibold uppercase tracking-[0.1em] text-slate-300">
+                              Firefighting completion
+                            </span>
+                            <IconActivity
+                              size={17}
+                              className="text-amber-400"
+                            />
                           </div>
-                          <div
-                            className="text-2xl font-bold text-[#142636]"
-                            dir="ltr"
-                          >
-                            {pct(ffDash.avg)}
+                          <div className="mt-5 flex items-end gap-2">
+                            <strong className="text-[36px] leading-none tracking-[-0.04em]">
+                              {pct(ffDash.avg)}
+                            </strong>
+                            <span className="mb-1 inline-flex items-center gap-1 text-[11px] text-emerald-300">
+                              <IconArrowUpRight size={14} />
+                              Current
+                            </span>
                           </div>
-                          <ProgressBar value={ffDash.avg} />
-                          <div
-                            className="mt-1 text-[11px] text-slate-400"
-                            dir="ltr"
-                          >
-                            {`${ffDash.total} buildings with firefighting`}
+                          <div className="mt-5 h-1.5 overflow-hidden rounded-full bg-white/15">
+                            <div
+                              className="h-full rounded-full bg-amber-400"
+                              style={{
+                                width: `${Math.max(0, Math.min(100, ffDash.avg))}%`,
+                              }}
+                            />
                           </div>
-                        </div>
-                        <div className="rounded-xl border border-slate-200 bg-white p-4 ">
-                          <div className="text-[11px] font-semibold text-slate-500">
-                            Firefighting buildings by type
+                          <div className="mt-2 flex justify-between text-[10px] text-slate-400">
+                            <span>Active scope</span>
+                            <span>{ffDash.total} buildings</span>
                           </div>
-                          <div className="mt-2 grid gap-2 sm:grid-cols-3">
-                            {ffDash.types.map((t) => (
+                          <div className="mt-5 space-y-2 border-t border-white/10 pt-4 text-[12px]">
+                            {(
+                              [
+                                ["Active buildings", ffDash.total],
+                                [
+                                  "Units finished",
+                                  `${ffDash.unitsDone} / ${ffDash.unitsTotal}`,
+                                ],
+                                ["Finished", ffDash.statusCount["Finished"] ?? 0],
+                                ["Paused", ffDash.statusCount["Hold"] ?? 0],
+                                ["Delayed", ffDash.statusCount["Delayed"] ?? 0],
+                              ] as [string, number | string][]
+                            ).map(([label, value]) => (
                               <div
-                                key={t.type}
-                                className="flex items-center justify-between rounded-lg bg-slate-50 px-3 py-2 text-xs"
+                                key={label}
+                                className="flex items-center justify-between text-slate-300"
                               >
-                                <span className="font-semibold text-slate-700">
-                                  {t.type}
-                                </span>
-                                <span className="tabular-nums text-slate-600">
-                                  <span className="me-3">
-                                    <span>Buildings</span>{" "}
-                                    <b dir="ltr">{t.count}</b>
-                                  </span>
-                                  <span>
-                                    <span>Finished</span>{" "}
-                                    <b dir="ltr">{t.finished}</b>
-                                  </span>
+                                <span>{label}</span>
+                                <span className="font-semibold tabular-nums text-white">
+                                  {value}
                                 </span>
                               </div>
                             ))}
                           </div>
+                        </div>
+                        <div className="grid grid-cols-2 gap-3 md:grid-cols-3 md:gap-4">
+                          {(
+                            [
+                              ["Finished", "bg-emerald-500", "text-emerald-700"],
+                              ["In progress", "bg-amber-500", "text-amber-700"],
+                              ["Hold", "bg-yellow-700", "text-yellow-800"],
+                              ["Delayed", "bg-red-600", "text-red-700"],
+                              ["Not started", "bg-slate-300", "text-slate-600"],
+                              ["Removed from scope", "bg-slate-500", "text-slate-600"],
+                            ] as [string, string, string][]
+                          ).map(([status, dot, text]) => {
+                            const count = ffDash.statusCount[status] ?? 0;
+                            const avg = ffDash.statusAvg[status] ?? 0;
+                            const removed = status === "Removed from scope";
+                            return (
+                              <button
+                                key={status}
+                                type="button"
+                                onClick={() => {
+                                  setStatusFilter([status]);
+                                  setView("Buildings");
+                                }}
+                                className="rounded-xl border border-slate-200 bg-white p-4 text-start shadow-[0_2px_10px_rgba(17,33,49,0.025)] transition hover:border-slate-300"
+                              >
+                                <div className="flex items-center gap-2">
+                                  <span
+                                    className={`h-2.5 w-2.5 rounded-full ${dot}`}
+                                  />
+                                  <span
+                                    className={`text-[11px] font-semibold uppercase tracking-[0.06em] ${text}`}
+                                  >
+                                    {statusLabel(status)}
+                                  </span>
+                                </div>
+                                <div className="mt-3 text-[30px] font-bold leading-none tracking-[-0.04em] text-[#192e3e]">
+                                  {count}
+                                </div>
+                                {removed ? (
+                                  <div className="mt-2 text-[11px] text-slate-400">
+                                    Excluded from totals
+                                  </div>
+                                ) : (
+                                  <>
+                                    <div className="mt-2 text-[11px] text-slate-500">
+                                      {count > 0
+                                        ? `avg progress ${avg.toFixed(1)}%`
+                                        : "No buildings"}
+                                    </div>
+                                    <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-slate-100">
+                                      <div
+                                        className={`h-full rounded-full ${dot}`}
+                                        style={{
+                                          width: `${Math.max(0, Math.min(100, avg))}%`,
+                                        }}
+                                      />
+                                    </div>
+                                  </>
+                                )}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </section>
+
+                      <section className="mt-5 grid gap-5 xl:grid-cols-[1.55fr_1fr]">
+                        <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-[0_2px_10px_rgba(17,33,49,0.025)] md:p-6">
+                          <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+                            <div>
+                              <h2 className="text-[14px] font-bold text-[#1c3041]">
+                                Activity progress
+                              </h2>
+                              <p className="mt-1 text-[11px] text-slate-400">
+                                Average completion across firefighting buildings
+                              </p>
+                            </div>
+                            <button
+                              onClick={() => setView("Activities")}
+                              className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#335a72] hover:text-amber-700"
+                            >
+                              View activities <IconChevronRight size={14} />
+                            </button>
+                          </div>
+                          <div className="space-y-[18px]">
+                            {FIREFIGHTING_ACTIVITIES.map((name, i) => {
+                              const wTotal = FF_ACT_WEIGHTS.reduce(
+                                (a, b) => a + b,
+                                0,
+                              );
+                              const wPct = wTotal
+                                ? Math.round((FF_ACT_WEIGHTS[i] / wTotal) * 100)
+                                : 0;
+                              return (
+                                <div key={name}>
+                                  <div className="mb-2 flex items-center justify-between gap-3">
+                                    <span className="truncate pr-4 text-[12px] font-medium text-slate-700">
+                                      {name}
+                                    </span>
+                                    <span className="shrink-0 text-[11px] font-semibold tabular-nums text-slate-600">
+                                      {pct(ffDash.activityAvg[i])}
+                                      <span className="ms-2 font-normal text-slate-400">
+                                        {wPct}%
+                                      </span>
+                                    </span>
+                                  </div>
+                                  <ProgressBar value={ffDash.activityAvg[i]} />
+                                </div>
+                              );
+                            })}
+                          </div>
+                          <div className="mt-6 border-t border-slate-100 pt-4">
+                            <h3 className="mb-3 text-[11px] font-semibold text-slate-500">
+                              BY EXTINGUISHING TYPE
+                            </h3>
+                            <div className="space-y-4">
+                              {ffDash.types.map((t) => (
+                                <div key={t.type}>
+                                  <div className="mb-1.5 flex items-center justify-between gap-3">
+                                    <span className="text-[12px] font-medium text-slate-700">
+                                      {t.type}
+                                      <span className="ms-2 text-[10px] font-normal text-slate-400">
+                                        {`${t.count} buildings · ${t.unitsDone}/${t.units} units finished`}
+                                      </span>
+                                    </span>
+                                    <span className="text-[11px] font-semibold tabular-nums text-slate-600">
+                                      {pct(t.avg)}
+                                    </span>
+                                  </div>
+                                  <ProgressBar value={t.avg} />
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+                        </div>
+                        <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-[0_2px_10px_rgba(17,33,49,0.025)] md:p-6">
+                          <div className="mb-5 flex items-center justify-between">
+                            <div>
+                              <h2 className="text-[14px] font-bold text-[#1c3041]">
+                                Building status
+                              </h2>
+                              <p className="mt-1 text-[11px] text-slate-400">
+                                Buildings per status and their average progress
+                              </p>
+                            </div>
+                            <IconFilter size={16} className="text-slate-400" />
+                          </div>
+                          <div className="space-y-4">
+                            {(
+                              [
+                                ["Finished", "bg-emerald-500"],
+                                ["In progress", "bg-amber-500"],
+                                ["Hold", "bg-yellow-700"],
+                                ["Delayed", "bg-red-600"],
+                                ["Not started", "bg-slate-300"],
+                              ] as [string, string][]
+                            ).map(([status, color]) => {
+                              const count = ffDash.statusCount[status] ?? 0;
+                              const avg = ffDash.statusAvg[status] ?? 0;
+                              return (
+                                <div key={status}>
+                                  <div className="flex items-center gap-3">
+                                    <span
+                                      className={`h-2 w-2 rounded-full ${color}`}
+                                    />
+                                    <span className="flex-1 text-xs text-slate-600">
+                                      {statusLabel(status)}
+                                    </span>
+                                    <span className="text-xs font-bold tabular-nums text-slate-700">
+                                      {count}
+                                    </span>
+                                    <span className="w-12 text-end text-[11px] tabular-nums text-slate-400">
+                                      {count > 0 ? `${avg.toFixed(0)}%` : "—"}
+                                    </span>
+                                  </div>
+                                  <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-slate-100">
+                                    <div
+                                      className={`h-full rounded-full ${color}`}
+                                      style={{
+                                        width: `${Math.max(0, Math.min(100, avg))}%`,
+                                      }}
+                                    />
+                                  </div>
+                                </div>
+                              );
+                            })}
+                          </div>
                           <div
-                            className="mt-2 text-[11px] text-slate-400"
                             dir="ltr"
+                            className="mt-6 flex h-2 overflow-hidden rounded-full bg-slate-100"
                           >
-                            {`Overall = ${OVERALL_WEIGHTS.alarm * 100}% alarm + ${OVERALL_WEIGHTS.firefighting * 100}% firefighting · ${ffDash.total} buildings with firefighting`}
+                            {ffDash.total > 0 &&
+                              (
+                                [
+                                  ["Finished", "bg-emerald-500"],
+                                  ["In progress", "bg-amber-500"],
+                                  ["Hold", "bg-yellow-700"],
+                                  ["Delayed", "bg-red-600"],
+                                  ["Not started", "bg-slate-300"],
+                                ] as [string, string][]
+                              ).map(([status, color]) => (
+                                <div
+                                  key={status}
+                                  className={color}
+                                  style={{
+                                    width: `${((ffDash.statusCount[status] ?? 0) / ffDash.total) * 100}%`,
+                                  }}
+                                />
+                              ))}
+                          </div>
+                          <div className="mt-6 border-t border-slate-100 pt-4 text-[11px] leading-5 text-slate-400">
+                            <span dir="ltr">
+                              {`Overall project = ${OVERALL_WEIGHTS.alarm * 100}% alarm + ${OVERALL_WEIGHTS.firefighting * 100}% firefighting`}
+                            </span>
                           </div>
                         </div>
                       </section>
-                      <section className="mt-4 grid grid-cols-2 gap-3 md:grid-cols-3">
-                        {FF_STATUS_ORDER.map(([status, dot, text]) => (
+
+                      <section className="mt-5 grid gap-5 md:grid-cols-2">
+                        {(
+                          [
+                            [
+                              "Most advanced buildings",
+                              "Highest firefighting progress",
+                              ffDash.ranked.slice(0, 5),
+                            ],
+                            [
+                              "Lagging buildings",
+                              "Lowest progress among active firefighting buildings",
+                              [...ffDash.ranked].reverse().slice(0, 5),
+                            ],
+                          ] as [string, string, typeof ffDash.ranked][]
+                        ).map(([title, hint, list]) => (
                           <div
-                            key={status}
-                            className="rounded-xl border border-slate-200 bg-white p-4"
+                            key={title}
+                            className="rounded-xl border border-slate-200 bg-white p-5 shadow-[0_2px_10px_rgba(17,33,49,0.025)] md:p-6"
                           >
-                            <div className="flex items-center gap-2">
-                              <span
-                                className={`h-2.5 w-2.5 rounded-full ${dot}`}
-                              />
-                              <span
-                                className={`text-[11px] font-semibold uppercase tracking-[0.06em] ${text}`}
-                              >
-                                {statusLabel(status)}
-                              </span>
-                            </div>
-                            <div
-                              className="mt-3 text-[30px] font-bold leading-none text-[#192e3e]"
-                              dir="ltr"
-                            >
-                              {ffDash.statusCount[status] ?? 0}
-                            </div>
-                            {status !== "Removed from scope" && (
-                              <div
-                                className="mt-2 text-[11px] text-slate-500"
-                                dir="ltr"
-                              >
-                                {ffDash.statusCount[status] > 0
-                                  ? `avg progress ${ffDash.statusAvg[status].toFixed(1)}%`
-                                  : "No buildings"}
+                            <h2 className="text-[14px] font-bold text-[#1c3041]">
+                              {title}
+                            </h2>
+                            <p className="mb-4 mt-1 text-[11px] text-slate-400">
+                              {hint}
+                            </p>
+                            {list.length === 0 ? (
+                              <div className="text-xs text-slate-400">
+                                No firefighting buildings.
+                              </div>
+                            ) : (
+                              <div className="space-y-3">
+                                {list.map((r) => (
+                                  <div key={r.b.id}>
+                                    <div className="mb-1 flex items-center justify-between gap-3">
+                                      <button
+                                        className="truncate text-left text-xs font-semibold text-[#29475d] hover:underline"
+                                        onClick={() => openBuilding(r.b)}
+                                      >
+                                        {displayBuildingLine(
+                                          r.b.buildingNumber,
+                                          r.b.name,
+                                        )}
+                                      </button>
+                                      <span className="shrink-0 text-[11px] tabular-nums text-slate-500">
+                                        {`${r.units} units · ${pct(r.progress)}`}
+                                      </span>
+                                    </div>
+                                    <ProgressBar value={r.progress} />
+                                  </div>
+                                ))}
                               </div>
                             )}
                           </div>
                         ))}
                       </section>
-                      <section className="mt-4 rounded-xl border border-slate-200 bg-white p-4">
-                        <div className="mb-3 text-[11px] font-semibold text-slate-500">
-                          Firefighting activity progress
+
+                      <section className="mt-5 rounded-xl border border-slate-200 bg-white shadow-[0_2px_10px_rgba(17,33,49,0.025)]">
+                        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-4 md:px-6">
+                          <div>
+                            <h2 className="text-[14px] font-bold text-[#1c3041]">
+                              Building progress
+                            </h2>
+                            <p className="mt-1 text-[11px] text-slate-400">
+                              Firefighting buildings, latest status
+                            </p>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <label className="relative">
+                              <IconSearch
+                                size={15}
+                                className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
+                              />
+                              <input
+                                className="h-8 w-[190px] rounded-lg border border-slate-200 bg-white pl-9 pr-3 text-xs outline-none placeholder:text-slate-400 focus:border-[#7993a6] focus:ring-2 focus:ring-[#cad7df]"
+                                value={search}
+                                onChange={(event) =>
+                                  setSearch(event.target.value)
+                                }
+                                placeholder="Search buildings"
+                              />
+                            </label>
+                            <button
+                              onClick={() => setView("Buildings")}
+                              className="hidden rounded-lg border border-slate-200 px-3 py-2 text-[11px] font-semibold text-slate-600 hover:bg-slate-50 sm:inline-flex"
+                            >
+                              All buildings
+                            </button>
+                          </div>
                         </div>
-                        <div className="space-y-3">
-                          {FIREFIGHTING_ACTIVITIES.map((name, i) => (
-                            <div key={name}>
-                              <div className="mb-1 flex justify-between text-xs">
-                                <span className="text-slate-700">{name}</span>
-                                <span
-                                  className="font-semibold tabular-nums text-slate-600"
-                                  dir="ltr"
-                                >
-                                  {pct(ffDash.activityAvg[i])}
-                                </span>
-                              </div>
-                              <ProgressBar value={ffDash.activityAvg[i]} />
-                            </div>
-                          ))}
-                        </div>
+                        <BuildingTable
+                          buildings={filtered.slice(0, 6)}
+                          onOpen={openBuilding}
+                          onLocate={locateBuilding}
+                          onAssignOnMap={
+                            dashboard.data?.userRole === "Site Manager"
+                              ? assignBuildingOnMap
+                              : undefined
+                          }
+                        />
                       </section>
                     </>
                   )}
