@@ -2935,7 +2935,7 @@ export default function HomeRoute() {
                           </tbody>
                         </table>
                       </section>
-                      <section className="mt-5 grid gap-5 md:grid-cols-2">
+                      <section className="mt-5 grid gap-5 md:grid-cols-2 [&>*]:min-w-0">
                         <FfChartCard
                           title="Progress comparison"
                           subtitle="Alarm, firefighting and the 60/40 overall"
@@ -3005,7 +3005,7 @@ export default function HomeRoute() {
                   )}
                   {dashTab === "Firefighting" && (
                     <>
-                      <section className="grid gap-4 lg:grid-cols-[minmax(240px,300px)_1fr]">
+                      <section className="grid gap-4 lg:grid-cols-[minmax(240px,300px)_1fr] [&>*]:min-w-0">
                         <div className="relative overflow-hidden rounded-xl bg-[#142b3c] p-5 text-white shadow-[0_4px_16px_rgba(20,43,60,0.12)]">
                           <div className="absolute -right-5 -top-10 h-32 w-32 rounded-full border-[18px] border-white/[0.04]" />
                           <div className="flex items-center justify-between">
@@ -3127,7 +3127,7 @@ export default function HomeRoute() {
                         </div>
                       </section>
 
-                      <section className="mt-5 grid gap-5 md:grid-cols-2">
+                      <section className="mt-5 grid gap-5 md:grid-cols-2 [&>*]:min-w-0">
                         <FfChartCard
                           title="Building status"
                           subtitle="Share of active firefighting buildings by status"
@@ -3173,7 +3173,7 @@ export default function HomeRoute() {
                         </FfChartCard>
                       </section>
 
-                      <section className="mt-5 grid gap-5 xl:grid-cols-[1.55fr_1fr]">
+                      <section className="mt-5 grid gap-5 xl:grid-cols-[1.55fr_1fr] [&>*]:min-w-0">
                         <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-[0_2px_10px_rgba(17,33,49,0.025)] md:p-6">
                           <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
                             <div>
@@ -3325,7 +3325,7 @@ export default function HomeRoute() {
                         </div>
                       </section>
 
-                      <section className="mt-5 grid gap-5 md:grid-cols-2">
+                      <section className="mt-5 grid gap-5 md:grid-cols-2 [&>*]:min-w-0">
                         {(
                           [
                             [
@@ -3429,7 +3429,7 @@ export default function HomeRoute() {
                   )}
                   {dashTab === "Alarm" && (
                     <>
-                      <section className="grid gap-4 lg:grid-cols-[minmax(240px,300px)_1fr]">
+                      <section className="grid gap-4 lg:grid-cols-[minmax(240px,300px)_1fr] [&>*]:min-w-0">
                         <div className="relative overflow-hidden rounded-xl bg-[#142b3c] p-5 text-white shadow-[0_4px_16px_rgba(20,43,60,0.12)]">
                           <div className="absolute -right-5 -top-10 h-32 w-32 rounded-full border-[18px] border-white/[0.04]" />
                           <div className="flex items-center justify-between">
@@ -3558,7 +3558,7 @@ export default function HomeRoute() {
                         </div>
                       </section>
 
-                      <section className="mt-5 grid gap-5 md:grid-cols-2">
+                      <section className="mt-5 grid gap-5 md:grid-cols-2 [&>*]:min-w-0">
                         <FfChartCard
                           title="Building status"
                           subtitle="Share of active buildings by alarm status"
@@ -3608,7 +3608,7 @@ export default function HomeRoute() {
                         </FfChartCard>
                       </section>
 
-                      <section className="mt-5 grid gap-5 xl:grid-cols-[1.55fr_1fr]">
+                      <section className="mt-5 grid gap-5 xl:grid-cols-[1.55fr_1fr] [&>*]:min-w-0">
                         <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-[0_2px_10px_rgba(17,33,49,0.025)] md:p-6">
                           <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
                             <div>
