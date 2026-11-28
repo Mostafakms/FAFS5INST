@@ -241,6 +241,24 @@ const AR_TEXT: Record<string, string> = {
   "Fire Alarm & Firefighting Alarm System":
     "نظام إنذار الحريق وإنذار مكافحة الحريق",
   "FAFS project overview": "نظرة عامة على مشروع FAFS",
+  "Progress comparison": "مقارنة التقدم",
+  "Alarm, firefighting and the 60/40 overall": "الإنذار والإطفاء والإجمالي 60/40",
+  "Progress by extinguishing type": "التقدم حسب نوع الإطفاء",
+  "Unit-weighted average completion per type": "متوسط الإنجاز لكل نوع (موزون بالوحدات)",
+  "Progress by activity": "التقدم حسب النشاط",
+  "Average completion of each activity": "متوسط إنجاز كل نشاط",
+  "Average completion of each alarm activity": "متوسط إنجاز كل نشاط إنذار",
+  "Building progress distribution": "توزيع تقدم المباني",
+  "Number of buildings in each progress range": "عدد المباني في كل نطاق تقدم",
+  "Share of active buildings by alarm status": "نسبة المباني النشطة حسب حالة الإنذار",
+  "Share of active firefighting buildings by status": "نسبة مباني الإطفاء النشطة حسب الحالة",
+  "Average progress by status": "متوسط التقدم حسب الحالة",
+  "Average alarm progress of the buildings in each status": "متوسط تقدم الإنذار للمباني في كل حالة",
+  "Alarm building status": "حالة مباني الإنذار",
+  "Firefighting building status": "حالة مباني الإطفاء",
+  "Alarm progress distribution": "توزيع تقدم الإنذار",
+  "Firefighting progress distribution": "توزيع تقدم الإطفاء",
+  "Firefighting by extinguishing type": "الإطفاء حسب نوع الإطفاء",
   "Export report": "تصدير التقرير",
   Dashboard: "لوحة المتابعة",
   "Site map": "خريطة الموقع",
@@ -2917,6 +2935,72 @@ export default function HomeRoute() {
                           </tbody>
                         </table>
                       </section>
+                      <section className="mt-5 grid gap-5 md:grid-cols-2">
+                        <FfChartCard
+                          title="Progress comparison"
+                          subtitle="Alarm, firefighting and the 60/40 overall"
+                        >
+                          <FfColumnChart
+                            color="#142b3c"
+                            items={[
+                              { label: "Alarm", value: data.overall },
+                              { label: "Firefighting", value: ffDash.avg },
+                              { label: "Overall", value: ffDash.combined },
+                            ]}
+                          />
+                        </FfChartCard>
+                        <FfChartCard
+                          title="Firefighting by extinguishing type"
+                          subtitle="Unit-weighted average completion per type"
+                        >
+                          <FfColumnChart
+                            color="#f59e0b"
+                            items={ffDash.types.map((t) => ({
+                              label: t.type,
+                              value: t.avg,
+                              note: `${t.unitsDone}/${t.units} units`,
+                            }))}
+                          />
+                        </FfChartCard>
+                        <FfChartCard
+                          title="Alarm building status"
+                          subtitle="Share of active buildings by alarm status"
+                        >
+                          <FfStatusPie counts={statusCounts} />
+                        </FfChartCard>
+                        <FfChartCard
+                          title="Firefighting building status"
+                          subtitle="Share of active firefighting buildings by status"
+                        >
+                          <FfStatusPie counts={ffDash.statusCount} />
+                        </FfChartCard>
+                        <FfChartCard
+                          title="Alarm progress distribution"
+                          subtitle="Number of buildings in each progress range"
+                        >
+                          <FfColumnChart
+                            color="#10b981"
+                            unit="count"
+                            items={ffHistogram(
+                              data.buildings
+                                .filter((b) => !isAlarmRemoved(b))
+                                .map((b) => b.progress),
+                            )}
+                          />
+                        </FfChartCard>
+                        <FfChartCard
+                          title="Firefighting progress distribution"
+                          subtitle="Number of buildings in each progress range"
+                        >
+                          <FfColumnChart
+                            color="#10b981"
+                            unit="count"
+                            items={ffHistogram(
+                              ffDash.ranked.map((r) => r.progress),
+                            )}
+                          />
+                        </FfChartCard>
+                      </section>
                     </>
                   )}
                   {dashTab === "Firefighting" && (
@@ -3041,6 +3125,52 @@ export default function HomeRoute() {
                             );
                           })}
                         </div>
+                      </section>
+
+                      <section className="mt-5 grid gap-5 md:grid-cols-2">
+                        <FfChartCard
+                          title="Building status"
+                          subtitle="Share of active firefighting buildings by status"
+                        >
+                          <FfStatusPie counts={ffDash.statusCount} />
+                        </FfChartCard>
+                        <FfChartCard
+                          title="Progress by extinguishing type"
+                          subtitle="Unit-weighted average completion per type"
+                        >
+                          <FfColumnChart
+                            color="#142b3c"
+                            items={ffDash.types.map((t) => ({
+                              label: t.type,
+                              value: t.avg,
+                              note: `${t.unitsDone}/${t.units} units`,
+                            }))}
+                          />
+                        </FfChartCard>
+                        <FfChartCard
+                          title="Progress by activity"
+                          subtitle="Average completion of each activity"
+                        >
+                          <FfColumnChart
+                            color="#f59e0b"
+                            items={FIREFIGHTING_ACTIVITIES.map((name, i) => ({
+                              label: name,
+                              value: ffDash.activityAvg[i],
+                            }))}
+                          />
+                        </FfChartCard>
+                        <FfChartCard
+                          title="Building progress distribution"
+                          subtitle="Number of buildings in each progress range"
+                        >
+                          <FfColumnChart
+                            color="#10b981"
+                            unit="count"
+                            items={ffHistogram(
+                              ffDash.ranked.map((r) => r.progress),
+                            )}
+                          />
+                        </FfChartCard>
                       </section>
 
                       <section className="mt-5 grid gap-5 xl:grid-cols-[1.55fr_1fr]">
@@ -3426,6 +3556,56 @@ export default function HomeRoute() {
                             );
                           })}
                         </div>
+                      </section>
+
+                      <section className="mt-5 grid gap-5 md:grid-cols-2">
+                        <FfChartCard
+                          title="Building status"
+                          subtitle="Share of active buildings by alarm status"
+                        >
+                          <FfStatusPie counts={statusCounts} />
+                        </FfChartCard>
+                        <FfChartCard
+                          title="Average progress by status"
+                          subtitle="Average alarm progress of the buildings in each status"
+                        >
+                          <FfColumnChart
+                            color="#142b3c"
+                            items={FF_STATUS_ORDER.filter(
+                              ([status]) => status !== "Removed from scope",
+                            ).map(([status]) => ({
+                              label: statusLabel(status),
+                              value: statusAvg(status),
+                              note: `${statusStats[status]?.count ?? 0} bldg`,
+                            }))}
+                          />
+                        </FfChartCard>
+                        <FfChartCard
+                          title="Progress by activity"
+                          subtitle="Average completion of each alarm activity"
+                        >
+                          <FfBarList
+                            color="#f59e0b"
+                            items={data.activities.map((activity) => ({
+                              label: activity.name,
+                              value: activeActivityProgress(activity.id),
+                            }))}
+                          />
+                        </FfChartCard>
+                        <FfChartCard
+                          title="Building progress distribution"
+                          subtitle="Number of buildings in each progress range"
+                        >
+                          <FfColumnChart
+                            color="#10b981"
+                            unit="count"
+                            items={ffHistogram(
+                              data.buildings
+                                .filter((b) => !isAlarmRemoved(b))
+                                .map((b) => b.progress),
+                            )}
+                          />
+                        </FfChartCard>
                       </section>
 
                       <section className="mt-5 grid gap-5 xl:grid-cols-[1.55fr_1fr]">
@@ -5950,6 +6130,245 @@ const FF_STATUS_ORDER: [string, string, string][] = [
   ["Finished", "bg-emerald-500", "text-emerald-700"],
   ["Removed from scope", "bg-slate-500", "text-slate-600"],
 ];
+
+const FF_CHART_COLORS: Record<string, string> = {
+  "Not started": "#cbd5e1",
+  "In progress": "#f59e0b",
+  Hold: "#a16207",
+  Delayed: "#dc2626",
+  Finished: "#10b981",
+};
+
+const FF_HISTOGRAM_BINS: [string, (p: number) => boolean][] = [
+  ["0%", (p) => p <= 0],
+  ["1-25%", (p) => p > 0 && p <= 25],
+  ["26-50%", (p) => p > 25 && p <= 50],
+  ["51-75%", (p) => p > 50 && p <= 75],
+  ["76-99%", (p) => p > 75 && p < 99.95],
+  ["100%", (p) => p >= 99.95],
+];
+
+const ffHistogram = (values: number[]) =>
+  FF_HISTOGRAM_BINS.map(([label, test]) => ({
+    label,
+    value: values.filter((v) => test(v)).length,
+  }));
+
+function FfBarList({
+  items,
+  color,
+}: {
+  items: { label: string; value: number }[];
+  color: string;
+}) {
+  return (
+    <div className="space-y-3">
+      {items.map((item, i) => (
+        <div key={`${item.label}-${i}`}>
+          <div className="mb-1 flex items-center justify-between gap-3 text-[11px]">
+            <span className="truncate text-slate-600">{item.label}</span>
+            <span className="shrink-0 font-semibold tabular-nums text-slate-800">
+              {item.value.toFixed(1)}%
+            </span>
+          </div>
+          <div className="h-3 overflow-hidden rounded-full bg-slate-100">
+            <div
+              className="h-full rounded-full"
+              style={{
+                width: `${Math.max(0, Math.min(100, item.value))}%`,
+                background: color,
+              }}
+            />
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function FfChartCard({
+  title,
+  subtitle,
+  children,
+}: {
+  title: string;
+  subtitle: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-[0_2px_10px_rgba(17,33,49,0.025)]">
+      <h2 className="text-[14px] font-bold text-[#1c3041]">{title}</h2>
+      <p className="mb-4 mt-0.5 text-[11px] text-slate-500">{subtitle}</p>
+      {children}
+    </div>
+  );
+}
+
+function FfStatusPie({ counts }: { counts: Record<string, number> }) {
+  const rows = Object.keys(FF_CHART_COLORS).map((status) => ({
+    status,
+    count: counts[status] ?? 0,
+  }));
+  const total = rows.reduce((sum, r) => sum + r.count, 0);
+  const radius = 52;
+  const circumference = 2 * Math.PI * radius;
+  let offset = 0;
+  return (
+    <div className="flex flex-wrap items-center gap-6">
+      <svg
+        viewBox="0 0 140 140"
+        className="h-[150px] w-[150px] shrink-0"
+        role="img"
+        aria-label="Building status pie chart"
+      >
+        <circle
+          cx="70"
+          cy="70"
+          r={radius}
+          fill="none"
+          stroke="#f1f5f9"
+          strokeWidth="22"
+        />
+        {total > 0 &&
+          rows
+            .filter((r) => r.count > 0)
+            .map((r) => {
+              const length = (r.count / total) * circumference;
+              const el = (
+                <circle
+                  key={r.status}
+                  cx="70"
+                  cy="70"
+                  r={radius}
+                  fill="none"
+                  stroke={FF_CHART_COLORS[r.status]}
+                  strokeWidth="22"
+                  strokeDasharray={`${length} ${circumference - length}`}
+                  strokeDashoffset={-offset}
+                  transform="rotate(-90 70 70)"
+                />
+              );
+              offset += length;
+              return el;
+            })}
+        <text
+          x="70"
+          y="68"
+          textAnchor="middle"
+          className="fill-[#1c3041] text-[22px] font-bold"
+        >
+          {total}
+        </text>
+        <text
+          x="70"
+          y="84"
+          textAnchor="middle"
+          className="fill-slate-400 text-[9px]"
+        >
+          buildings
+        </text>
+      </svg>
+      <ul className="min-w-[140px] flex-1 space-y-2 text-[12px]">
+        {rows.map((r) => (
+          <li key={r.status} className="flex items-center gap-2">
+            <span
+              className="h-2.5 w-2.5 rounded-full"
+              style={{ background: FF_CHART_COLORS[r.status] }}
+            />
+            <span className="flex-1 text-slate-600">
+              {statusLabel(r.status)}
+            </span>
+            <span className="font-semibold tabular-nums text-slate-800">
+              {r.count}
+            </span>
+            <span className="w-10 text-end tabular-nums text-slate-400">
+              {total ? `${Math.round((r.count / total) * 100)}%` : "0%"}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function FfColumnChart({
+  items,
+  color,
+  unit = "%",
+}: {
+  items: { label: string; value: number; note?: string }[];
+  color: string;
+  unit?: string;
+}) {
+  const max = unit === "%" ? 100 : Math.max(1, ...items.map((i) => i.value));
+  const height = 130;
+  const slot = 300 / Math.max(1, items.length);
+  const barWidth = Math.min(46, slot * 0.6);
+  return (
+    <svg
+      viewBox="0 0 300 190"
+      className="h-auto w-full"
+      role="img"
+      aria-label="Column chart"
+    >
+      {[0, 50, 100].map((g) => {
+        const y = 20 + height - (g / 100) * height;
+        return (
+          <g key={g}>
+            <line x1="0" x2="300" y1={y} y2={y} stroke="#e2e8f0" strokeWidth="1" />
+            {unit === "%" && (
+              <text x="0" y={y - 2} className="fill-slate-400 text-[7px]">
+                {g}%
+              </text>
+            )}
+          </g>
+        );
+      })}
+      {items.map((item, i) => {
+        const h = Math.max(0, Math.min(1, item.value / max)) * height;
+        const x = i * slot + (slot - barWidth) / 2;
+        return (
+          <g key={`${item.label}-${i}`}>
+            <rect
+              x={x}
+              y={20 + height - h}
+              width={barWidth}
+              height={h}
+              rx="3"
+              fill={color}
+            />
+            <text
+              x={x + barWidth / 2}
+              y={20 + height - h - 4}
+              textAnchor="middle"
+              className="fill-slate-700 text-[9px] font-semibold"
+            >
+              {unit === "%" ? `${item.value.toFixed(1)}%` : item.value}
+            </text>
+            <text
+              x={x + barWidth / 2}
+              y={166}
+              textAnchor="middle"
+              className="fill-slate-600 text-[8px]"
+            >
+              {item.label}
+            </text>
+            {item.note && (
+              <text
+                x={x + barWidth / 2}
+                y={178}
+                textAnchor="middle"
+                className="fill-slate-400 text-[7px]"
+              >
+                {item.note}
+              </text>
+            )}
+          </g>
+        );
+      })}
+    </svg>
+  );
+}
 
 // One setting for all firefighting: the weight of each of the four activities.
 function FirefightingWeightsSettings({
