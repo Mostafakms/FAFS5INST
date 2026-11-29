@@ -68,7 +68,10 @@ export default defineAction({
       let ok = false;
       try {
         const parsed = JSON.parse(existing);
-        ok = parsed && typeof parsed === "object" && "firefighting" in parsed;
+        ok =
+          parsed &&
+          typeof parsed === "object" &&
+          ("firefighting" in parsed || "panel" in parsed);
       } catch {
         ok = false;
       }
@@ -90,8 +93,17 @@ export default defineAction({
     const keptUnits = (units ?? (stored.units as typeof units) ?? []).filter(
       (u) => unique.includes(u.type),
     );
+    let panel = "";
+    try {
+      const p = existing.trim() ? JSON.parse(existing).panel : "";
+      panel = typeof p === "string" ? p : "";
+    } catch {
+      panel = "";
+    }
+    const panelPart = panel ? { panel } : {};
     const notes = unique.length
       ? JSON.stringify({
+          ...panelPart,
           firefighting: {
             types: unique,
             comment: comment.trim(),
@@ -100,7 +112,9 @@ export default defineAction({
             ...(status ? { status, reason: (reason ?? "").trim() } : {}),
           },
         })
-      : "";
+      : panel
+        ? JSON.stringify(panelPart)
+        : "";
     await db
       .update(schema.buildings)
       .set({ notes })
