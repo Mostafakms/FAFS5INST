@@ -806,6 +806,36 @@ let FF_ACT_WEIGHTS: number[] = [25, 25, 25, 25];
 const MODE_STORAGE_KEY = "fafs-view-mode";
 const ffOf = (building: Building) => parseFirefighting(building.notes);
 const hasFirefighting = (building: Building) => ffOf(building).types.length > 0;
+// Panel flag: stored next to the firefighting data in notes ({"panel":"2/2"}).
+const panelOf = (building: Building): string => {
+  if (!building.notes) return "";
+  try {
+    const p = JSON.parse(building.notes)?.panel;
+    return typeof p === "string" ? p : "";
+  } catch {
+    return "";
+  }
+};
+const hasPanel = (building: Building) => panelOf(building) !== "";
+function PanelBadge({
+  building,
+  compact = false,
+}: {
+  building: Building;
+  compact?: boolean;
+}) {
+  const code = panelOf(building);
+  if (!code) return null;
+  return (
+    <span
+      title={`Has panel (${code})`}
+      className="ms-2 inline-flex items-center gap-1 rounded-full border border-amber-300 bg-amber-50 px-1.5 py-0.5 align-middle text-[10px] font-bold text-amber-700"
+    >
+      <span aria-hidden="true">★</span>
+      {compact ? null : <span>{`Panel ${code}`}</span>}
+    </span>
+  );
+}
 const isAlarmRemoved = (building: Building) =>
   building.manualStatus === "Removed from scope";
 const isRemoved = (building: Building) =>
@@ -1975,7 +2005,7 @@ export default function HomeRoute() {
           (statusFilter.length === 0 ||
             statusFilter.includes(buildingStatus(building))) &&
           matchesFirefightingFilter(building, ffFilter) &&
-          `${building.buildingNumber} ${building.name} ${buildingStatus(building)} ${statusLabel(buildingStatus(building))} ${building.statusReason} ${parseFirefighting(building.notes).types.join(" ")} ${parseFirefighting(building.notes).comment}`
+          `${building.buildingNumber} ${building.name} ${buildingStatus(building)} ${statusLabel(buildingStatus(building))} ${building.statusReason} ${parseFirefighting(building.notes).types.join(" ")} ${parseFirefighting(building.notes).comment} ${hasPanel(building) ? `panel ${panelOf(building)}` : ""}`
             .toLowerCase()
             .includes(search.toLowerCase()),
       ),
@@ -4206,6 +4236,7 @@ export default function HomeRoute() {
                                         building.name,
                                       )}
                                     </span>
+                                    <PanelBadge building={building} compact />
                                   </button>
                                 ))
                               ) : (
@@ -4546,6 +4577,7 @@ export default function HomeRoute() {
                                     selectedMapBuilding.buildingNumber,
                                     selectedMapBuilding.name,
                                   )}
+                                  <PanelBadge building={selectedMapBuilding} />
                                 </div>
                                 <div className="mt-1 flex items-center gap-2 text-[11px] text-slate-500">
                                   <span
@@ -4741,6 +4773,40 @@ export default function HomeRoute() {
                                   <div className="absolute h-4 w-4 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white bg-blue-600 shadow-[0_0_0_2px_rgba(37,99,235,0.35)]" />
                                 </div>
                               )}
+                            {modeBuildings
+                              .filter(
+                                (building) =>
+                                  hasPanel(building) &&
+                                  (building.geometry?.points.length ?? 0) >=
+                                    3 &&
+                                  (statusFilter.length === 0 ||
+                                    statusFilter.includes(
+                                      buildingStatus(building),
+                                    )) &&
+                                  matchesFirefightingFilter(building, ffFilter),
+                              )
+                              .map((building) => {
+                                const pts = building.geometry!.points;
+                                const xs = pts.map((p) => p.x);
+                                const ys = pts.map((p) => p.y);
+                                return (
+                                  <div
+                                    key={`panel-${building.id}`}
+                                    data-panel-star=""
+                                    title={`Has panel (${panelOf(building)})`}
+                                    className="pointer-events-none absolute z-20 -translate-x-1/2 -translate-y-1/2 select-none font-black leading-none text-amber-400"
+                                    style={{
+                                      left: `${(Math.min(...xs) + Math.max(...xs)) / 2}%`,
+                                      top: `${Math.min(...ys)}%`,
+                                      fontSize: `${Math.round(Math.max(14, Math.min(30, 14 * Math.sqrt(mapZoom / 100))))}px`,
+                                      textShadow:
+                                        "0 0 1px #92400e, 0 0 2px #92400e, 0 0 3px #92400e, 0 1px 2px rgba(0,0,0,0.5)",
+                                    }}
+                                  >
+                                    ★
+                                  </div>
+                                );
+                              })}
                             {mapLabels.map((label) => (
                               <div
                                 key={`label-${label.id}`}
@@ -5293,6 +5359,7 @@ export default function HomeRoute() {
                             selected.buildingNumber,
                             selected.name,
                           )}
+                          <PanelBadge building={selected} />
                         </div>
                         <h2
                           id="building-heading"
@@ -5666,6 +5733,7 @@ function BuildingTable({
                   <span className="ms-2 font-medium text-slate-600">
                     {splitBuildingName(building.name).title}
                   </span>
+                  <PanelBadge building={building} />
                 </div>
                 <div className="mt-1 text-[10px] text-slate-400">
                   {`Updated ${mostRecentUpdate(building)}`}
@@ -5786,6 +5854,7 @@ function BuildingTable({
                         <span className="ms-2 font-medium text-slate-600">
                           {splitBuildingName(building.name).title}
                         </span>
+                        <PanelBadge building={building} />
                       </div>
                       <div className="mt-1 text-[10px] text-slate-400">
                         {`Updated ${mostRecentUpdate(building)}`}
@@ -6061,7 +6130,9 @@ const buildingOverallOf = (b: Building) => {
 };
 // [] = all buildings; ["any"] = has firefighting; otherwise one or more of
 // FIREFIGHTING_TYPES (a building matches if it has any selected type).
-const matchesFirefightingFilter = (b: Building, filter: string[]) => {
+const matchesFirefightingFilter = (b: Building, filterAll: string[]) => {
+  if (filterAll.includes("panel") && !hasPanel(b)) return false;
+  const filter = filterAll.filter((f) => f !== "panel");
   if (filter.length === 0) return true;
   const types = parseFirefighting(b.notes).types;
   if (filter.includes("any")) return types.length > 0;
@@ -6079,12 +6150,25 @@ function FirefightingFilterChips({
     `inline-flex h-8 items-center rounded-full border px-3 text-[11px] font-semibold ${active ? "border-red-700 bg-red-700 text-white" : "border-slate-200 bg-white text-slate-600 hover:border-slate-400"}`;
   const options: [string, string][] = [
     ["any", "Has firefighting"],
+    ["panel", "★ Has panel"],
     ...FIREFIGHTING_TYPES.map((t): [string, string] => [t, t]),
   ];
   const toggle = (key: string) => {
-    if (key === "any") return onChange(value.includes("any") ? [] : ["any"]);
-    const rest = value.filter((v) => v !== "any");
-    onChange(rest.includes(key) ? rest.filter((v) => v !== key) : [...rest, key]);
+    if (key === "panel")
+      return onChange(
+        value.includes("panel")
+          ? value.filter((v) => v !== "panel")
+          : [...value, "panel"],
+      );
+    const keep = value.includes("panel") ? ["panel"] : [];
+    if (key === "any")
+      return onChange(value.includes("any") ? keep : [...keep, "any"]);
+    const rest = value.filter((v) => v !== "any" && v !== "panel");
+    onChange(
+      rest.includes(key)
+        ? [...keep, ...rest.filter((v) => v !== key)]
+        : [...keep, ...rest, key],
+    );
   };
   return (
     <div
@@ -6106,7 +6190,11 @@ function FirefightingFilterChips({
           type="button"
           aria-pressed={value.includes(key)}
           onClick={() => toggle(key)}
-          className={chip(value.includes(key))}
+          className={
+            key === "panel" && value.includes(key)
+              ? "inline-flex h-8 items-center rounded-full border border-amber-500 bg-amber-500 px-3 text-[11px] font-semibold text-white"
+              : chip(value.includes(key))
+          }
         >
           {label}
         </button>
