@@ -330,6 +330,7 @@ const AR_TEXT: Record<string, string> = {
   "Clear polygon": "مسح المضلع",
   Reset: "إعادة ضبط",
   "Pan tool": "أداة التحريك",
+  "Orange lines": "الخطوط البرتقالية",
   "Pan: on": "التحريك: مفعل",
   "My location": "موقعي",
   "Stop location": "إيقاف الموقع",
@@ -597,6 +598,7 @@ const AR_OVERRIDES: Record<string, string> = {
   "Project workspace": "مساحة عمل المشروع",
   "LIVE PROJECT": "مشروع جارٍ",
   "Pan tool": "تحريك الخريطة",
+  "Orange lines": "الخطوط البرتقالية",
   "Pan: on": "التحريك مفعّل",
   "Draw polygon": "رسم حدود المبنى",
   "Clear polygon": "مسح الحدود",
@@ -696,6 +698,9 @@ const GEO_FIT = {
   metersPerPctX: 20.078497170290515,
   metersPerPctY: 10.404359250738624,
 };
+// Orange lines drawn on the map (traced from the Google Earth screenshot and
+// fitted to the site map). Points are percent of the map image (x, y).
+const ORANGE_LINES: [number, number][][] = [[[14.683, 33.094], [14.678, 36.452], [15.285, 39.39], [17.452, 40.327], [24.336, 40.373], [28.767, 39.392], [28.822, 18.825], [38.05, 18.347], [39.996, 16.08]], [[15.285, 39.39], [14.678, 36.452], [15.092, 53.07], [31.148, 53.085], [29.219, 52.026], [31.148, 53.085], [38.626, 52.519], [39.582, 49.608], [39.564, 43.197], [46.972, 42.318], [48.924, 40.815], [43.508, 43.134], [39.564, 43.197], [39.638, 40.392]], [[43.541, 24.095], [46.035, 24.228], [45.94, 32.464], [46.405, 35.563], [44.322, 39.129], [44.42, 40.52], [48.924, 40.815], [48.947, 45.607], [49.829, 52.877], [49.497, 61.963], [52.816, 62.876], [59.526, 62.315], [68.151, 62.869], [69.945, 62.192]], [[24.164, 22.659], [24.382, 17.835], [28.822, 18.825]], [[91.537, 61.634], [89.088, 62.761], [82.343, 63.285], [80.256, 62.123], [89.088, 62.761], [91.537, 61.634], [91.324, 42.215], [90.925, 39.244], [85.506, 40.331], [76.607, 40.471], [80.255, 39.245], [76.607, 40.471], [48.924, 40.815]], [[46.405, 35.563], [45.118, 38.962], [45.995, 38.948]], [[80.256, 62.123], [78.256, 63.76], [73.544, 63.845]]];
 function geoToMapPercent(lat: number, lon: number) {
   const n = 2 ** 18;
   const X = ((lon + 180) / 360) * n;
@@ -1085,6 +1090,7 @@ export default function HomeRoute() {
   const [draftPolygon, setDraftPolygon] = useState<MapPoint[]>([]);
   const [mapZoom, setMapZoom] = useState(MAP_ZOOM_MIN);
   const [mapPanMode, setMapPanMode] = useState(false);
+  const [orangeLines, setOrangeLines] = useState(false);
   const [mapDragging, setMapDragging] = useState(false);
   const [mapFullscreen, setMapFullscreen] = useState(false);
   const [mapFiltersOpen, setMapFiltersOpen] = useState(false);
@@ -4398,6 +4404,18 @@ export default function HomeRoute() {
                         </button>
                         <button
                           type="button"
+                          aria-pressed={orangeLines}
+                          onClick={() => setOrangeLines((on) => !on)}
+                          className={`inline-flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-[11px] font-semibold ${orangeLines ? "border-orange-500 bg-orange-500 text-white" : "border-slate-200 bg-white text-slate-600 hover:bg-slate-100"}`}
+                        >
+                          <span
+                            aria-hidden="true"
+                            className={`inline-block h-0.5 w-4 rounded ${orangeLines ? "bg-white" : "bg-orange-500"}`}
+                          />
+                          Orange lines
+                        </button>
+                        <button
+                          type="button"
                           aria-pressed={geo.status !== "off"}
                           onClick={toggleGeo}
                           className={`inline-flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-[11px] font-semibold ${geo.status === "ok" ? "border-blue-600 bg-blue-600 text-white" : geo.status === "off" ? "border-slate-200 bg-white text-slate-600 hover:bg-slate-100" : "border-blue-300 bg-blue-50 text-blue-700"}`}
@@ -4458,6 +4476,28 @@ export default function HomeRoute() {
                                 className="inline-flex h-11 w-11 items-center justify-center rounded-full border border-white/25 bg-slate-900/80 text-white shadow-lg backdrop-blur active:scale-95"
                               >
                                 <IconMinimize size={18} aria-hidden="true" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setOrangeLines((on) => !on)}
+                                aria-pressed={orangeLines}
+                                aria-label="Orange lines"
+                                title="Orange lines"
+                                className={`inline-flex h-11 w-11 items-center justify-center rounded-full border text-white shadow-lg backdrop-blur active:scale-95 ${orangeLines ? "border-orange-300/70 bg-orange-500/95" : "border-white/25 bg-slate-900/80"}`}
+                              >
+                                <svg
+                                  width="20"
+                                  height="20"
+                                  viewBox="0 0 24 24"
+                                  fill="none"
+                                  stroke="currentColor"
+                                  strokeWidth="2.4"
+                                  strokeLinecap="round"
+                                  strokeLinejoin="round"
+                                  aria-hidden="true"
+                                >
+                                  <path d="M3 18 L3 8 L12 8 L12 16 L21 16 L21 6" />
+                                </svg>
                               </button>
                               <button
                                 type="button"
@@ -4749,6 +4789,30 @@ export default function HomeRoute() {
                                   </svg>
                                 );
                               })}
+                            {orangeLines && (
+                              <svg
+                                data-orange-lines=""
+                                viewBox="0 0 100 100"
+                                preserveAspectRatio="none"
+                                className="pointer-events-none absolute inset-0 z-[5] h-full w-full overflow-visible"
+                              >
+                                {ORANGE_LINES.map((line, index) => (
+                                  <polyline
+                                    key={index}
+                                    points={line
+                                      .map(([x, y]) => `${x},${y}`)
+                                      .join(" ")}
+                                    fill="none"
+                                    stroke="#ff8c00"
+                                    strokeWidth={2.6}
+                                    strokeLinecap="round"
+                                    strokeLinejoin="round"
+                                    vectorEffect="non-scaling-stroke"
+                                    opacity={0.95}
+                                  />
+                                ))}
+                              </svg>
+                            )}
                             {geo.status === "ok" &&
                               geo.x !== undefined &&
                               geo.y !== undefined && (
