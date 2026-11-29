@@ -51,8 +51,12 @@ export default defineAction({
         .where(eq(schema.buildings.id, item.buildingId))
         .limit(1);
       let ff: Record<string, unknown> | undefined;
+      let panelKeep: Record<string, unknown> = {};
       try {
-        ff = building?.notes ? JSON.parse(building.notes).firefighting : undefined;
+        const parsedNotes = building?.notes ? JSON.parse(building.notes) : undefined;
+        ff = parsedNotes?.firefighting;
+        if (typeof parsedNotes?.panel === "string" && parsedNotes.panel)
+          panelKeep = { panel: parsedNotes.panel };
       } catch {
         ff = undefined;
       }
@@ -79,7 +83,7 @@ export default defineAction({
       );
       await db
         .update(schema.buildings)
-        .set({ notes: JSON.stringify({ firefighting: { ...ff, types, units } }) })
+        .set({ notes: JSON.stringify({ ...panelKeep, firefighting: { ...ff, types, units } }) })
         .where(eq(schema.buildings.id, item.buildingId));
       seeded.push(item.buildingId);
     }
