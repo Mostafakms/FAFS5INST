@@ -296,12 +296,28 @@ const AR_TEXT: Record<string, string> = {
   "Status meanings": "معاني الحالات",
   "Not started": "لم يبدأ",
   "In progress": "جارٍ العمل",
-  Hold: "متوقف مؤقتًا",
+  Hold: "متوقف",
   Delayed: "متأخر",
   Finished: "منتهي",
   "Removed from scope": "خارج النطاق",
   "Removed from Scope": "خارج النطاق",
   "Filter by status": "تصفية حسب الحالة",
+  Home: "الرئيسية",
+  ACTIVE: "شغال",
+  IDLE: "واقف",
+  "Mark ACTIVE": "تحديد كشغال",
+  "Mark IDLE": "تحديد كواقف",
+  "Work is currently running on this building.":
+    "العمل يجري حاليًا في هذا المبنى.",
+  "No work is running on this building right now.":
+    "لا يوجد عمل جارٍ في هذا المبنى الآن.",
+  "Hold report": "تقرير المتوقف",
+  "Hold buildings": "المباني المتوقفة",
+  "A reason is required for Hold status.": "السبب مطلوب لحالة متوقف.",
+  "Work is held or blocked. The reason is shown in Status reason and is required.":
+    "العمل متوقف أو معطّل. السبب ظاهر في سبب الحالة وهو مطلوب.",
+  "Work started but is not finished: progress is above 0% and below 100%.":
+    "العمل بدأ ولم ينتهِ بعد: التقدم فوق 0% وأقل من 100%.",
   "Work has not started. It can start anytime and nobody is blocking it.":
     "العمل لم يبدأ. يمكن أن يبدأ في أي وقت ولا شيء يعطّله.",
   "Work is currently underway on site.": "العمل جارٍ حاليًا في الموقع.",
@@ -753,7 +769,10 @@ function StatusFilterChips({
       >
         All
       </button>
-      {STATUS_FILTER_OPTIONS.map((status) => {
+      {(VIEW_MODE === "Firefighting"
+        ? STATUS_FILTER_OPTIONS
+        : STATUS_FILTER_OPTIONS.filter((status) => status !== "Hold")
+      ).map((status) => {
         const active = value.includes(status);
         return (
           <button
@@ -786,16 +805,12 @@ const STATUS_DEFINITIONS: { status: string; meaning: string }[] = [
   },
   {
     status: "In progress",
-    meaning: "Work is currently underway on site.",
-  },
-  {
-    status: "Hold",
-    meaning: "Paused on purpose after work started. Reason is required.",
+    meaning: "Work started but is not finished: progress is above 0% and below 100%.",
   },
   {
     status: "Delayed",
     meaning:
-      "Someone delayed or blocked the work. The reason is shown in Status reason and is required.",
+      "Work is held or blocked. The reason is shown in Status reason and is required.",
   },
 ];
 
@@ -822,6 +837,58 @@ const panelOf = (building: Building): string => {
   }
 };
 const hasPanel = (building: Building) => panelOf(building) !== "";
+// ACTIVE/IDLE work flags, one per system: alarm work is notes.work, firefighting
+// work is notes.firefighting.work. Separate from status: a building can be
+// In progress and IDLE (nobody on it right now).
+const parseWork = (value: unknown): string =>
+  value === "active" || value === "idle" ? value : "";
+const alarmWorkOf = (building: Building): string => {
+  if (!building.notes) return "";
+  try {
+    return parseWork(JSON.parse(building.notes)?.work);
+  } catch {
+    return "";
+  }
+};
+const ffWorkOf = (building: Building): string => {
+  if (!building.notes) return "";
+  try {
+    return parseWork(JSON.parse(building.notes)?.firefighting?.work);
+  } catch {
+    return "";
+  }
+};
+// Work flag of the selected mode: each tab (Alarm, Firefighting) shows and
+// toggles only its own flag.
+const workOf = (building: Building): string =>
+  VIEW_MODE === "Firefighting" ? ffWorkOf(building) : alarmWorkOf(building);
+function WorkBadge({
+  building,
+  compact = false,
+}: {
+  building: Building;
+  compact?: boolean;
+}) {
+  const work = workOf(building);
+  if (!work) return null;
+  const active = work === "active";
+  return (
+    <span
+      title={
+        active
+          ? "Work is currently running on this building."
+          : "No work is running on this building right now."
+      }
+      className={`ms-2 inline-flex items-center gap-1 rounded-full border px-1.5 py-0.5 align-middle text-[10px] font-bold ${active ? "border-emerald-300 bg-emerald-50 text-emerald-700" : "border-slate-300 bg-slate-50 text-slate-500"}`}
+    >
+      <span
+        aria-hidden="true"
+        className={`h-1.5 w-1.5 rounded-full ${active ? "bg-emerald-500" : "bg-slate-400"}`}
+      />
+      {compact ? null : <span>{active ? "ACTIVE" : "IDLE"}</span>}
+    </span>
+  );
+}
 function PanelBadge({
   building,
   compact = false,
@@ -847,11 +914,15 @@ const isRemoved = (building: Building) =>
   VIEW_MODE === "Firefighting"
     ? ffOf(building).status === "Removed from scope"
     : isAlarmRemoved(building);
-const statusLabel = (status: string) => (status === "Hold" ? "Paused" : status);
+const statusLabel = (status: string) =>
+  status === "Delayed" || status === "Hold" ? "Hold" : status;
 const statusFromProgress = (value: number) =>
   value >= 99.99 ? "Finished" : value > 0 ? "In progress" : "Not started";
-const alarmStatusOf = (building: Building) =>
-  building.manualStatus ?? statusFromProgress(building.progress);
+const alarmStatusOf = (building: Building) => {
+  const manual =
+    building.manualStatus === "Hold" ? null : building.manualStatus;
+  return manual ?? statusFromProgress(building.progress);
+};
 // Progress of one building in the selected mode.
 const bProgress = (building: Building) =>
   VIEW_MODE === "Alarm"
@@ -863,7 +934,8 @@ const bProgress = (building: Building) =>
 const buildingStatus = (building: Building) =>
   VIEW_MODE === "Firefighting"
     ? firefightingStatusOf(ffOf(building))
-    : (building.manualStatus ?? statusFromProgress(bProgress(building)));
+    : ((building.manualStatus === "Hold" ? null : building.manualStatus) ??
+      statusFromProgress(bProgress(building)));
 const reasonOf = (building: Building) =>
   VIEW_MODE === "Firefighting" ? ffOf(building).reason : building.statusReason;
 const modeProgressLabel = () =>
@@ -1080,6 +1152,9 @@ export default function HomeRoute() {
   >({});
   const [activityWeightFeedback, setActivityWeightFeedback] = useState("");
   const [activityWeightEditing, setActivityWeightEditing] = useState(false);
+  const [ffWeightEditing, setFfWeightEditing] = useState(false);
+  const [ffWeightDrafts, setFfWeightDrafts] = useState<string[]>([]);
+  const [ffWeightFeedback, setFfWeightFeedback] = useState("");
   const [mapFile, setMapFile] = useState<File | null>(null);
   const [mapFeedback, setMapFeedback] = useState("");
   const [locateRequest, setLocateRequest] = useState({ id: "", n: 0 });
@@ -1574,7 +1649,11 @@ export default function HomeRoute() {
   >("set-firefighting-weights", {
     onSuccess: async () => {
       await dashboard.refetch();
+      setFfWeightEditing(false);
+      setFfWeightDrafts([]);
+      setFfWeightFeedback("Firefighting weights saved.");
     },
+    onError: (error) => setFfWeightFeedback(error.message),
   });
   const managedUsers = useActionQuery<ManagedUser[]>(
     "list-project-users",
@@ -1626,6 +1705,48 @@ export default function HomeRoute() {
       setBuildingFeedback("");
     },
     onError: (error) => setBuildingFeedback(error.message),
+  });
+  const saveWorkStateMutation = useActionMutation<
+    unknown,
+    { items: { buildingId: string; system: string; work: string }[] },
+    "set-building-work-state"
+  >("set-building-work-state", {
+    onSuccess: async (_result, variables) => {
+      const item = variables.items[0];
+      setSelected((current) => {
+        if (!current || current.id !== item.buildingId) return current;
+        let obj: Record<string, unknown> = {};
+        if (current.notes && current.notes.trim()) {
+          try {
+            const parsed = JSON.parse(current.notes);
+            if (parsed && typeof parsed === "object" && !Array.isArray(parsed))
+              obj = parsed;
+          } catch {
+            obj = {};
+          }
+        }
+        if (item.system === "firefighting") {
+          const ff =
+            obj.firefighting &&
+            typeof obj.firefighting === "object" &&
+            !Array.isArray(obj.firefighting)
+              ? { ...(obj.firefighting as Record<string, unknown>) }
+              : {};
+          if (item.work) ff.work = item.work;
+          else delete ff.work;
+          if (Object.keys(ff).length) obj.firefighting = ff;
+          else delete obj.firefighting;
+        } else {
+          if (item.work) obj.work = item.work;
+          else delete obj.work;
+        }
+        return {
+          ...current,
+          notes: Object.keys(obj).length ? JSON.stringify(obj) : "",
+        };
+      });
+      await dashboard.refetch();
+    },
   });
   const [firefightingFeedback, setFirefightingFeedback] = useState("");
   const saveFirefightingMutation = useActionMutation<
@@ -1734,6 +1855,59 @@ export default function HomeRoute() {
     onError: (error) => setFeedback(error.message),
   });
   const data = dashboard.data;
+  // Browser/Android back button: walk back through the app's own views
+  // (tabs, building details, map selection) instead of closing the app.
+  const navRestoreRef = useRef(false);
+  const selectedId = selected?.id ?? null;
+  useEffect(() => {
+    if (!window.history.state?.fafsNav)
+      window.history.replaceState(
+        {
+          fafsNav: true,
+          view: "Dashboard",
+          mode: "Total",
+          selected: null,
+          map: "",
+          filter: [],
+        },
+        "",
+      );
+  }, []);
+  useEffect(() => {
+    if (navRestoreRef.current) {
+      navRestoreRef.current = false;
+      return;
+    }
+    window.history.pushState(
+      {
+        fafsNav: true,
+        view,
+        mode,
+        selected: selectedId,
+        map: selectedMapBuildingId,
+        filter: statusFilter,
+      },
+      "",
+    );
+  }, [view, mode, selectedId, selectedMapBuildingId, statusFilter]);
+  useEffect(() => {
+    const onPop = (event: PopStateEvent) => {
+      const s = event.state;
+      if (!s || !s.fafsNav) return;
+      navRestoreRef.current = true;
+      setMode((s.mode as ViewMode) ?? "Total");
+      setView(s.view ?? "Dashboard");
+      setSelected(
+        s.selected
+          ? (data?.buildings.find((b) => b.id === s.selected) ?? null)
+          : null,
+      );
+      setSelectedMapBuildingId(s.map ?? "");
+      setStatusFilter(Array.isArray(s.filter) ? s.filter : []);
+    };
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, [data]);
   useEffect(() => {
     let active = true;
 
@@ -2011,7 +2185,7 @@ export default function HomeRoute() {
           (statusFilter.length === 0 ||
             statusFilter.includes(buildingStatus(building))) &&
           matchesFirefightingFilter(building, ffFilter) &&
-          `${building.buildingNumber} ${building.name} ${buildingStatus(building)} ${statusLabel(buildingStatus(building))} ${building.statusReason} ${parseFirefighting(building.notes).types.join(" ")} ${parseFirefighting(building.notes).comment} ${hasPanel(building) ? `panel ${panelOf(building)}` : ""}`
+          `${building.buildingNumber} ${building.name} ${buildingStatus(building)} ${statusLabel(buildingStatus(building))} ${building.statusReason} ${parseFirefighting(building.notes).types.join(" ")} ${parseFirefighting(building.notes).comment} ${hasPanel(building) ? `panel ${panelOf(building)}` : ""} ${alarmWorkOf(building) === "active" ? "alarm ACTIVE شغال" : alarmWorkOf(building) === "idle" ? "alarm IDLE واقف" : ""} ${ffWorkOf(building) === "active" ? "firefighting ACTIVE شغال" : ffWorkOf(building) === "idle" ? "firefighting IDLE واقف" : ""}`
             .toLowerCase()
             .includes(search.toLowerCase()),
       ),
@@ -2124,6 +2298,23 @@ export default function HomeRoute() {
     const entry = statusStats[status];
     return entry && entry.count > 0 ? entry.sum / entry.count : 0;
   };
+  // ACTIVE/IDLE work-flag counts, per system: alarm flag counted over the
+  // active alarm scope, firefighting flag over buildings that have firefighting.
+  const workCounts = useMemo(() => {
+    const active = { alarm: 0, ff: 0 };
+    const idle = { alarm: 0, ff: 0 };
+    for (const b of data?.buildings ?? []) {
+      if (isAlarmRemoved(b)) continue;
+      const aw = alarmWorkOf(b);
+      if (aw === "active") active.alarm += 1;
+      else if (aw === "idle") idle.alarm += 1;
+      if (parseFirefighting(b.notes).types.length === 0) continue;
+      const fw = ffWorkOf(b);
+      if (fw === "active") active.ff += 1;
+      else if (fw === "idle") idle.ff += 1;
+    }
+    return { active, idle };
+  }, [data?.buildings]);
   const filteredActive = filtered.filter((building) => !isRemoved(building));
   const activeActivityProgress = (activityId: string) => {
     const buildings =
@@ -2159,12 +2350,10 @@ export default function HomeRoute() {
       return;
     }
     if (
-      ["Hold", "Delayed"].includes(buildingStatusDraft) &&
+      buildingStatusDraft === "Delayed" &&
       !buildingReasonDraft.trim()
     ) {
-      setBuildingFeedback(
-        "A reason is required for Paused and Delayed statuses.",
-      );
+      setBuildingFeedback("A reason is required for Hold status.");
       return;
     }
     saveBuildingMutation.mutate({
@@ -2174,9 +2363,8 @@ export default function HomeRoute() {
       buildingNumber: buildingNumberDraft.trim(),
       name: buildingNameDraft.trim(),
       manualStatus: buildingStatusDraft || null,
-      statusReason: ["Hold", "Delayed"].includes(buildingStatusDraft)
-        ? buildingReasonDraft.trim()
-        : "",
+      statusReason:
+        buildingStatusDraft === "Delayed" ? buildingReasonDraft.trim() : "",
       relativeWeight,
     });
   }
@@ -2785,6 +2973,18 @@ export default function HomeRoute() {
             >
               <IconMenu2 size={19} />
             </button>
+            <button
+              onClick={() => {
+                setSelected(null);
+                setSelectedMapBuildingId("");
+                setView("Dashboard");
+              }}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-2.5 py-1.5 text-[11px] font-semibold text-slate-600 hover:bg-slate-100 lg:hidden"
+              aria-label="Home"
+            >
+              <IconLayoutDashboard size={15} />
+              Home
+            </button>
             <div className="text-[13px] text-slate-400">
               Project /{" "}
               <span className="font-semibold text-slate-700">{view}</span>
@@ -2875,31 +3075,81 @@ export default function HomeRoute() {
                 <>
                   {dashTab === "Total" && (
                     <>
-                      <section className="grid gap-3 sm:grid-cols-3">
-                        {(
-                          [
-                            ["Alarm progress", data.overall],
-                            ["Firefighting progress", ffDash.avg],
-                            ["Project overall progress", ffDash.combined],
-                          ] as [string, number][]
-                        ).map(([label, value]) => (
-                          <div
-                            key={label}
-                            className="rounded-xl border border-slate-200 bg-white p-4"
-                          >
-                            <div className="text-[11px] font-semibold text-slate-500">
-                              {label}
+                      <section className="grid gap-3">
+                        <div className="relative overflow-hidden rounded-xl bg-[#142b3c] p-5 text-white shadow-[0_4px_16px_rgba(20,43,60,0.12)]">
+                          <div className="absolute -right-5 -top-10 h-32 w-32 rounded-full border-[18px] border-white/[0.04]" />
+                          <div className="flex flex-wrap items-end justify-between gap-4">
+                            <div>
+                              <div className="text-[11px] font-semibold uppercase tracking-[0.1em] text-slate-300">
+                                Project overall progress
+                              </div>
+                              <div className="mt-2 flex items-end gap-2">
+                                <strong
+                                  className="text-[36px] leading-none tracking-[-0.04em]"
+                                  dir="ltr"
+                                >
+                                  {pct(ffDash.combined)}
+                                </strong>
+                              </div>
                             </div>
-                            <div
-                              className="text-2xl font-bold text-[#142636]"
-                              dir="ltr"
-                            >
-                              {pct(value)}
+                            <div className="min-w-[200px] flex-1 sm:max-w-md">
+                              <div className="h-1.5 overflow-hidden rounded-full bg-white/15">
+                                <div
+                                  className="h-full rounded-full bg-amber-400"
+                                  style={{
+                                    width: `${Math.max(0, Math.min(100, ffDash.combined))}%`,
+                                  }}
+                                />
+                              </div>
+                              <div
+                                className="mt-2 text-[10px] text-slate-400"
+                                dir="ltr"
+                              >
+                                {`Overall = ${OVERALL_WEIGHTS.alarm * 100}% alarm + ${OVERALL_WEIGHTS.firefighting * 100}% firefighting · ${ffDash.total} buildings with firefighting`}
+                              </div>
                             </div>
-                            <ProgressBar value={value} />
                           </div>
-                        ))}
-                        <div className="rounded-xl border border-slate-200 bg-white p-4 sm:col-span-3">
+                        </div>
+                        <div className="grid gap-3 sm:grid-cols-2">
+                          {(
+                            [
+                              [
+                                "Alarm progress",
+                                data.overall,
+                                `${data.buildings.filter((b) => !isAlarmRemoved(b)).length} buildings`,
+                              ],
+                              [
+                                "Firefighting progress",
+                                ffDash.avg,
+                                `${ffDash.total} buildings`,
+                              ],
+                            ] as [string, number, string][]
+                          ).map(([label, value, hint]) => (
+                            <div
+                              key={label}
+                              className="rounded-xl border border-slate-200 bg-white p-4"
+                            >
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="text-[11px] font-semibold text-slate-500">
+                                  {label}
+                                </span>
+                                <span className="text-[10px] text-slate-400">
+                                  {hint}
+                                </span>
+                              </div>
+                              <div
+                                className="mt-1 text-2xl font-bold text-[#142636]"
+                                dir="ltr"
+                              >
+                                {pct(value)}
+                              </div>
+                              <div className="mt-2">
+                                <ProgressBar value={value} />
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                        <div className="rounded-xl border border-slate-200 bg-white p-4">
                           <div className="text-[11px] font-semibold text-slate-500">
                             Firefighting buildings by type
                           </div>
@@ -2925,17 +3175,14 @@ export default function HomeRoute() {
                               </div>
                             ))}
                           </div>
-                          <div
-                            className="mt-2 text-[11px] text-slate-400"
-                            dir="ltr"
-                          >
-                            {`Overall = ${OVERALL_WEIGHTS.alarm * 100}% alarm + ${OVERALL_WEIGHTS.firefighting * 100}% firefighting · ${ffDash.total} buildings with firefighting`}
-                          </div>
                         </div>
                       </section>
                       <section className="mt-4 rounded-xl border border-slate-200 bg-white p-4">
-                        <div className="mb-2 text-[11px] font-semibold text-slate-500">
+                        <div className="mb-1 text-[12px] font-bold text-slate-700">
                           Building status, alarm and firefighting
+                        </div>
+                        <div className="mb-3 text-[11px] text-slate-400">
+                          Number of buildings in each status, per system
                         </div>
                         <table className="w-full text-start text-xs">
                           <thead>
@@ -2943,31 +3190,89 @@ export default function HomeRoute() {
                               <th className="py-2 text-start font-semibold">
                                 Status
                               </th>
-                              <th className="py-2 text-start font-semibold">
+                              <th className="py-2 text-end font-semibold">
                                 Alarm
                               </th>
-                              <th className="py-2 text-start font-semibold">
+                              <th className="py-2 text-end font-semibold">
                                 Firefighting
                               </th>
                             </tr>
                           </thead>
                           <tbody>
-                            {FF_STATUS_ORDER.map(([status]) => (
+                            {FF_STATUS_ORDER.map(([status, dot]) => (
                               <tr
                                 key={status}
                                 className="border-b border-slate-100"
                               >
                                 <td className="py-2 font-semibold text-slate-700">
+                                  <span
+                                    aria-hidden="true"
+                                    className={`me-2 inline-block h-2 w-2 rounded-full align-middle ${dot}`}
+                                  />
                                   {statusLabel(status)}
                                 </td>
-                                <td className="py-2 tabular-nums" dir="ltr">
+                                <td
+                                  className="py-2 text-end tabular-nums"
+                                  dir="ltr"
+                                >
                                   {statusStats[status]?.count ?? 0}
                                 </td>
-                                <td className="py-2 tabular-nums" dir="ltr">
+                                <td
+                                  className="py-2 text-end tabular-nums"
+                                  dir="ltr"
+                                >
                                   {ffDash.statusCount[status] ?? 0}
                                 </td>
                               </tr>
                             ))}
+                            <tr className="border-b border-slate-100">
+                              <td
+                                className="py-2 font-semibold text-emerald-700"
+                                title="Work is currently running on site (شغال)"
+                              >
+                                <span
+                                  aria-hidden="true"
+                                  className="me-2 inline-block h-2 w-2 rounded-full bg-emerald-500 align-middle"
+                                />
+                                ACTIVE
+                              </td>
+                              <td
+                                className="py-2 text-end tabular-nums"
+                                dir="ltr"
+                              >
+                                {workCounts.active.alarm}
+                              </td>
+                              <td
+                                className="py-2 text-end tabular-nums"
+                                dir="ltr"
+                              >
+                                {workCounts.active.ff}
+                              </td>
+                            </tr>
+                            <tr>
+                              <td
+                                className="py-2 font-semibold text-slate-500"
+                                title="No work is running right now (واقف)"
+                              >
+                                <span
+                                  aria-hidden="true"
+                                  className="me-2 inline-block h-2 w-2 rounded-full bg-slate-400 align-middle"
+                                />
+                                IDLE
+                              </td>
+                              <td
+                                className="py-2 text-end tabular-nums"
+                                dir="ltr"
+                              >
+                                {workCounts.idle.alarm}
+                              </td>
+                              <td
+                                className="py-2 text-end tabular-nums"
+                                dir="ltr"
+                              >
+                                {workCounts.idle.ff}
+                              </td>
+                            </tr>
                           </tbody>
                         </table>
                       </section>
@@ -3083,8 +3388,7 @@ export default function HomeRoute() {
                                   `${ffDash.unitsDone} / ${ffDash.unitsTotal}`,
                                 ],
                                 ["Finished", ffDash.statusCount["Finished"] ?? 0],
-                                ["Paused", ffDash.statusCount["Hold"] ?? 0],
-                                ["Delayed", ffDash.statusCount["Delayed"] ?? 0],
+                                ["Hold", ffDash.statusCount["Delayed"] ?? 0],
                               ] as [string, number | string][]
                             ).map(([label, value]) => (
                               <div
@@ -3104,7 +3408,6 @@ export default function HomeRoute() {
                             [
                               ["Finished", "bg-emerald-500", "text-emerald-700"],
                               ["In progress", "bg-amber-500", "text-amber-700"],
-                              ["Hold", "bg-yellow-700", "text-yellow-800"],
                               ["Delayed", "bg-red-600", "text-red-700"],
                               ["Not started", "bg-slate-300", "text-slate-600"],
                               ["Removed from scope", "bg-slate-500", "text-slate-600"],
@@ -3295,7 +3598,6 @@ export default function HomeRoute() {
                               [
                                 ["Finished", "bg-emerald-500"],
                                 ["In progress", "bg-amber-500"],
-                                ["Hold", "bg-yellow-700"],
                                 ["Delayed", "bg-red-600"],
                                 ["Not started", "bg-slate-300"],
                               ] as [string, string][]
@@ -3506,8 +3808,7 @@ export default function HomeRoute() {
                                   "Finished",
                                   statusStats["Finished"]?.count ?? 0,
                                 ],
-                                ["Paused", statusStats["Hold"]?.count ?? 0],
-                                ["Delayed", statusStats["Delayed"]?.count ?? 0],
+                                ["Hold", statusStats["Delayed"]?.count ?? 0],
                               ] as [string, number][]
                             ).map(([label, value]) => (
                               <div
@@ -3531,7 +3832,6 @@ export default function HomeRoute() {
                                 "text-emerald-700",
                               ],
                               ["In progress", "bg-amber-500", "text-amber-700"],
-                              ["Hold", "bg-yellow-700", "text-yellow-800"],
                               ["Delayed", "bg-red-600", "text-red-700"],
                               ["Not started", "bg-slate-300", "text-slate-600"],
                               [
@@ -3608,7 +3908,9 @@ export default function HomeRoute() {
                           <FfColumnChart
                             color="#142b3c"
                             items={FF_STATUS_ORDER.filter(
-                              ([status]) => status !== "Removed from scope",
+                              ([status]) =>
+                                status !== "Removed from scope" &&
+                                status !== "Hold",
                             ).map(([status]) => ({
                               label: statusLabel(status),
                               value: statusAvg(status),
@@ -3700,7 +4002,6 @@ export default function HomeRoute() {
                               [
                                 ["Finished", "bg-emerald-500"],
                                 ["In progress", "bg-amber-500"],
-                                ["Hold", "bg-yellow-700"],
                                 ["Delayed", "bg-red-600"],
                                 ["Not started", "bg-slate-300"],
                               ] as [string, string][]
@@ -3936,6 +4237,79 @@ export default function HomeRoute() {
                       {`${ffDash.total} buildings with firefighting`}
                     </span>
                   </div>
+                  {data.userRole === "Site Manager" && (
+                    <div className="mb-3 flex items-center justify-end gap-2">
+                      {ffWeightEditing ? (
+                        <>
+                          <span className="text-xs text-slate-500">
+                            Total:{" "}
+                            {Number(
+                              FIREFIGHTING_ACTIVITIES.reduce(
+                                (sum, _n, i) =>
+                                  sum +
+                                  Number(
+                                    ffWeightDrafts[i] ?? FF_ACT_WEIGHTS[i],
+                                  ),
+                                0,
+                              ).toFixed(1),
+                            )}
+                            %
+                          </span>
+                          <button
+                            onClick={() => {
+                              setFfWeightEditing(false);
+                              setFfWeightDrafts([]);
+                              setFfWeightFeedback("");
+                            }}
+                            className="rounded-md border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-600"
+                          >
+                            Cancel
+                          </button>
+                          <button
+                            onClick={() => {
+                              const weights = FIREFIGHTING_ACTIVITIES.map(
+                                (_n, i) =>
+                                  Number(ffWeightDrafts[i] ?? FF_ACT_WEIGHTS[i]),
+                              );
+                              if (
+                                weights.some(
+                                  (w) => !Number.isFinite(w) || w < 0 || w > 100,
+                                )
+                              ) {
+                                setFfWeightFeedback(
+                                  "Each weight must be between 0 and 100.",
+                                );
+                                return;
+                              }
+                              saveFfWeightsMutation.mutate({ weights });
+                            }}
+                            disabled={saveFfWeightsMutation.isPending}
+                            className="rounded-md bg-slate-800 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-50"
+                          >
+                            Save all
+                          </button>
+                        </>
+                      ) : (
+                        <button
+                          onClick={() => {
+                            setFfWeightDrafts(
+                              FF_ACT_WEIGHTS.map((w) => String(Number(w))),
+                            );
+                            setFfWeightEditing(true);
+                            setFfWeightFeedback("");
+                          }}
+                          className="rounded-md bg-slate-800 px-3 py-1.5 text-xs font-semibold text-white"
+                        >
+                          Edit
+                        </button>
+                      )}
+                    </div>
+                  )}
+                  {ffWeightFeedback && (
+                    <p role="status" className="mb-3 text-xs text-slate-600">
+                      {ffWeightFeedback}
+                    </p>
+                  )}
                   <div className="grid gap-4 md:grid-cols-2">
                     {FIREFIGHTING_ACTIVITIES.map((name, i) => (
                       <div
@@ -3943,8 +4317,41 @@ export default function HomeRoute() {
                         className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm"
                       >
                         <div className="flex items-start justify-between gap-3">
-                          <div className="text-sm font-bold text-[#1c3041]">
-                            {name}
+                          <div className="min-w-0 flex-1">
+                            <div className="text-sm font-bold text-[#1c3041]">
+                              {name}
+                            </div>
+                            <div className="mt-2 flex items-center gap-2 text-xs text-slate-400">
+                              {ffWeightEditing ? (
+                                <>
+                                  <label htmlFor={`ff-weight-${i}`}>Weight</label>
+                                  <input
+                                    id={`ff-weight-${i}`}
+                                    type="number"
+                                    min="0"
+                                    max="100"
+                                    step="0.1"
+                                    value={
+                                      ffWeightDrafts[i] ??
+                                      String(Number(FF_ACT_WEIGHTS[i]))
+                                    }
+                                    onChange={(event) =>
+                                      setFfWeightDrafts((current) => {
+                                        const next = [...current];
+                                        next[i] = event.target.value;
+                                        return next;
+                                      })
+                                    }
+                                    className="h-7 w-20 rounded-md border border-slate-200 px-2 text-xs text-slate-700 outline-none focus:border-slate-400"
+                                  />
+                                  <span>%</span>
+                                </>
+                              ) : (
+                                <span>
+                                  {`Weight ${Number(FF_ACT_WEIGHTS[i])}%`}
+                                </span>
+                              )}
+                            </div>
                           </div>
                           <div className="rounded-lg bg-slate-50 px-2.5 py-1.5 text-xs font-bold text-slate-600">
                             {pct(ffDash.activityAvg[i])}
@@ -4117,7 +4524,7 @@ export default function HomeRoute() {
                       <Legend color="bg-slate-300" label="Not started" />
                       <Legend color="bg-slate-500" label="Removed from scope" />
                       <Legend color="bg-yellow-700" label="Paused" />
-                      <Legend color="bg-red-600" label="Delayed" />
+                      <Legend color="bg-red-600" label="Hold" />
                       <div className="w-full">
                         <StatusFilterChips
                           value={statusFilter}
@@ -4242,7 +4649,7 @@ export default function HomeRoute() {
                                         building.name,
                                       )}
                                     </span>
-                                    <PanelBadge building={building} compact />
+                                    <PanelBadge building={building} compact /><WorkBadge building={building} compact />
                                   </button>
                                 ))
                               ) : (
@@ -4617,7 +5024,7 @@ export default function HomeRoute() {
                                     selectedMapBuilding.buildingNumber,
                                     selectedMapBuilding.name,
                                   )}
-                                  <PanelBadge building={selectedMapBuilding} />
+                                  <PanelBadge building={selectedMapBuilding} /><WorkBadge building={selectedMapBuilding} />
                                 </div>
                                 <div className="mt-1 flex items-center gap-2 text-[11px] text-slate-500">
                                   <span
@@ -5327,8 +5734,7 @@ export default function HomeRoute() {
                           <option value="Removed from scope">
                             Removed from scope
                           </option>
-                          <option value="Hold">Paused</option>
-                          <option value="Delayed">Delayed</option>
+                          <option value="Delayed">Hold</option>
                         </select>
                       </label>
                       <div className="rounded-lg bg-slate-50 p-2.5 text-[10px] leading-snug text-slate-500 sm:col-span-2">
@@ -5423,7 +5829,7 @@ export default function HomeRoute() {
                             selected.buildingNumber,
                             selected.name,
                           )}
-                          <PanelBadge building={selected} />
+                          <PanelBadge building={selected} /><WorkBadge building={selected} />
                         </div>
                         <h2
                           id="building-heading"
@@ -5435,6 +5841,34 @@ export default function HomeRoute() {
                           <span className="text-xs font-semibold text-slate-600">
                             {statusLabel(buildingStatus(selected))}
                           </span>
+                          {data?.userRole === "Site Manager" && (
+                            <button
+                              type="button"
+                              disabled={saveWorkStateMutation.isPending}
+                              onClick={() =>
+                                saveWorkStateMutation.mutate({
+                                  items: [
+                                    {
+                                      buildingId: selected.id,
+                                      system:
+                                        VIEW_MODE === "Firefighting"
+                                          ? "firefighting"
+                                          : "alarm",
+                                      work:
+                                        workOf(selected) === "active"
+                                          ? "idle"
+                                          : "active",
+                                    },
+                                  ],
+                                })
+                              }
+                              className={`rounded-full border px-2 py-0.5 text-[10px] font-bold ${workOf(selected) === "active" ? "border-slate-300 bg-white text-slate-600 hover:bg-slate-50" : "border-emerald-300 bg-emerald-50 text-emerald-700 hover:bg-emerald-100"}`}
+                            >
+                              {workOf(selected) === "active"
+                                ? "Mark IDLE"
+                                : "Mark ACTIVE"}
+                            </button>
+                          )}
                           {reasonOf(selected) && (
                             <span className="text-xs text-slate-400">
                               {reasonOf(selected)}
@@ -5797,7 +6231,7 @@ function BuildingTable({
                   <span className="ms-2 font-medium text-slate-600">
                     {splitBuildingName(building.name).title}
                   </span>
-                  <PanelBadge building={building} />
+                  <PanelBadge building={building} /><WorkBadge building={building} />
                 </div>
                 <div className="mt-1 text-[10px] text-slate-400">
                   {`Updated ${mostRecentUpdate(building)}`}
@@ -5918,7 +6352,7 @@ function BuildingTable({
                         <span className="ms-2 font-medium text-slate-600">
                           {splitBuildingName(building.name).title}
                         </span>
-                        <PanelBadge building={building} />
+                        <PanelBadge building={building} /><WorkBadge building={building} />
                       </div>
                       <div className="mt-1 text-[10px] text-slate-400">
                         {`Updated ${mostRecentUpdate(building)}`}
@@ -6277,7 +6711,6 @@ const firefightingStatusOf = (ff: FirefightingData) => {
 const FF_STATUS_ORDER: [string, string, string][] = [
   ["Not started", "bg-slate-300", "text-slate-600"],
   ["In progress", "bg-amber-500", "text-amber-700"],
-  ["Hold", "bg-yellow-700", "text-yellow-800"],
   ["Delayed", "bg-red-600", "text-red-700"],
   ["Finished", "bg-emerald-500", "text-emerald-700"],
   ["Removed from scope", "bg-slate-500", "text-slate-600"],
@@ -6286,7 +6719,6 @@ const FF_STATUS_ORDER: [string, string, string][] = [
 const FF_CHART_COLORS: Record<string, string> = {
   "Not started": "#cbd5e1",
   "In progress": "#f59e0b",
-  Hold: "#a16207",
   Delayed: "#dc2626",
   Finished: "#10b981",
 };
@@ -6359,7 +6791,8 @@ function FfChartCard({
 function FfStatusPie({ counts }: { counts: Record<string, number> }) {
   const rows = Object.keys(FF_CHART_COLORS).map((status) => ({
     status,
-    count: counts[status] ?? 0,
+    count:
+      (counts[status] ?? 0) + (status === "Delayed" ? (counts.Hold ?? 0) : 0),
   }));
   const total = rows.reduce((sum, r) => sum + r.count, 0);
   const radius = 52;
@@ -7070,8 +7503,7 @@ function FirefightingSection({
                   className="mt-1 w-full rounded-lg border border-slate-200 p-2 text-xs font-normal text-slate-700"
                 >
                   <option value="">Automatic (from activities)</option>
-                  <option value="Hold">Paused</option>
-                  <option value="Delayed">Delayed</option>
+                  <option value="Delayed">Hold</option>
                   <option value="Removed from scope">Removed from scope</option>
                 </select>
               </label>
@@ -7172,15 +7604,19 @@ function ReportsView({
       undefined,
       { numeric: true },
     );
-  const statusRows = REPORT_STATUS_ORDER.map((status) => {
+  const reportStatusOrder = REPORT_STATUS_ORDER.filter(
+    (status) => status !== "Hold",
+  );
+  const statusRows = reportStatusOrder.map((status) => {
     const list = active.filter((b) => buildingStatus(b) === status);
     const avg = list.length
       ? list.reduce((sum, b) => sum + bProgress(b), 0) / list.length
       : 0;
     return { status, count: list.length, avg };
   });
+  const attentionStatuses = ["Delayed"];
   const attention = active
-    .filter((b) => ["Hold", "Delayed"].includes(buildingStatus(b)))
+    .filter((b) => attentionStatuses.includes(buildingStatus(b)))
     .sort((a, b) => {
       const sa = buildingStatus(a) === "Delayed" ? 0 : 1;
       const sb = buildingStatus(b) === "Delayed" ? 0 : 1;
@@ -7231,10 +7667,10 @@ function ReportsView({
       ],
     },
     {
-      title: "Delayed and paused report",
+      title: "Hold report",
       subtitle: "Buildings that need attention, with the reason",
       value: `${attention.length} buildings`,
-      file: `delayed-paused-${stamp}.csv`,
+      file: `hold-${stamp}.csv`,
       make: () => [buildingHead, ...attention.map(buildingRow)],
     },
     {
@@ -7306,8 +7742,7 @@ function ReportsView({
     },
   ];
   const WEEKLY_GROUPS = [
-    { title: "Delayed buildings", statuses: ["Delayed"] },
-    { title: "Paused buildings", statuses: ["Hold"] },
+    { title: "Hold buildings", statuses: ["Delayed"] },
     { title: "In progress buildings", statuses: ["In progress"] },
     { title: "Finished buildings", statuses: ["Finished"] },
   ];
