@@ -916,22 +916,24 @@ const hasPanel = (building: Building) => panelOf(building) !== "";
 // ACTIVE/IDLE work flags, one per system: alarm work is notes.work, firefighting
 // work is notes.firefighting.work. Separate from status: a building can be
 // In progress and IDLE (nobody on it right now).
+// Binary: a building is either ACTIVE or IDLE, there is no third state, so a
+// missing flag means IDLE.
 const parseWork = (value: unknown): string =>
-  value === "active" || value === "idle" ? value : "";
+  value === "active" ? "active" : "idle";
 const alarmWorkOf = (building: Building): string => {
-  if (!building.notes) return "";
+  if (!building.notes) return "idle";
   try {
     return parseWork(JSON.parse(building.notes)?.work);
   } catch {
-    return "";
+    return "idle";
   }
 };
 const ffWorkOf = (building: Building): string => {
-  if (!building.notes) return "";
+  if (!building.notes) return "idle";
   try {
     return parseWork(JSON.parse(building.notes)?.firefighting?.work);
   } catch {
-    return "";
+    return "idle";
   }
 };
 // Work flag of the selected mode: each tab (Alarm, Firefighting) shows and
@@ -948,7 +950,11 @@ const matchesWork = (building: Building, filter: string[]): boolean => {
       : VIEW_MODE === "Alarm"
         ? [alarmWorkOf(building)]
         : [alarmWorkOf(building), ffWorkOf(building)];
-  return flags.some((flag) => flag !== "" && filter.includes(flag));
+  if (filter.includes("active") && flags.some((flag) => flag === "active"))
+    return true;
+  if (filter.includes("idle") && flags.every((flag) => flag === "idle"))
+    return true;
+  return false;
 };
 
 function WorkBadge({
@@ -958,24 +964,61 @@ function WorkBadge({
   building: Building;
   compact?: boolean;
 }) {
-  const work = workOf(building);
-  if (!work) return null;
-  const active = work === "active";
+  return <WorkFlagBadge
+    building={building}
+    compact={compact}
+    showSystem={VIEW_MODE === "Total"}
+  />;
+}
+// One system's ACTIVE flag. The Alarm tab shows the alarm flag, the
+// Firefighting tab the firefighting flag, and the Total tab shows both, each
+// labelled so the two systems are never mixed up.
+function WorkFlagBadge({
+  building,
+  compact = false,
+  showSystem = false,
+}: {
+  building: Building;
+  compact?: boolean;
+  showSystem?: boolean;
+}) {
+  const systems: ("alarm" | "ff")[] =
+    VIEW_MODE === "Firefighting"
+      ? ["ff"]
+      : VIEW_MODE === "Alarm"
+        ? ["alarm"]
+        : ["alarm", "ff"];
+  const active = systems.filter(
+    (system) =>
+      (system === "alarm" ? alarmWorkOf(building) : ffWorkOf(building)) ===
+      "active",
+  );
+  if (!active.length) return null;
   return (
-    <span
-      title={
-        active
-          ? "Work is currently running on this building."
-          : "No work is running on this building right now."
-      }
-      className={`ms-2 inline-flex items-center gap-1 rounded-full border px-1.5 py-0.5 align-middle text-[10px] font-bold ${active ? "border-blue-300 bg-blue-50 text-blue-700" : "border-slate-300 bg-slate-50 text-slate-500"}`}
-    >
-      <span
-        aria-hidden="true"
-        className={`h-1.5 w-1.5 rounded-full ${active ? "bg-blue-500" : "bg-slate-400"}`}
-      />
-      {compact ? null : <span>{active ? "ACTIVE" : "IDLE"}</span>}
-    </span>
+    <>
+      {active.map((system) => {
+        const name = system === "alarm" ? "Alarm" : "Fire";
+        return (
+          <span
+            key={system}
+            title={`${name} work is currently running on this building (شغال).`}
+            className="ms-2 inline-flex items-center gap-1 rounded-full border border-blue-300 bg-blue-50 px-1.5 py-0.5 align-middle text-[10px] font-bold text-blue-700"
+          >
+            <span
+              aria-hidden="true"
+              className="h-1.5 w-1.5 rounded-full bg-blue-500"
+            />
+            {compact ? (
+              showSystem ? (
+                <span>{system === "alarm" ? "A" : "F"}</span>
+              ) : null
+            ) : (
+              <span>{showSystem ? `${name} ACTIVE` : "ACTIVE"}</span>
+            )}
+          </span>
+        );
+      })}
+    </>
   );
 }
 function PanelBadge({
@@ -1838,6 +1881,18 @@ export default function HomeRoute() {
       await dashboard.refetch();
     },
   });
+  // One tap on a building flips ACTIVE/IDLE for the system of the current tab.
+  const toggleBuildingWork = (building: Building) => {
+    saveWorkStateMutation.mutate({
+      items: [
+        {
+          buildingId: building.id,
+          system: VIEW_MODE === "Firefighting" ? "firefighting" : "alarm",
+          work: workOf(building) === "active" ? "idle" : "active",
+        },
+      ],
+    });
+  };
   const [firefightingFeedback, setFirefightingFeedback] = useState("");
   const saveFirefightingMutation = useActionMutation<
     unknown,
@@ -2302,7 +2357,7 @@ export default function HomeRoute() {
             ? [alarmWorkOf(building)]
             : [alarmWorkOf(building), ffWorkOf(building)];
       if (flags.includes("active")) counts.active += 1;
-      if (flags.includes("idle")) counts.idle += 1;
+      else counts.idle += 1;
     }
     return counts;
   }, [modeBuildings, mode]);
@@ -2409,18 +2464,19 @@ export default function HomeRoute() {
   // active alarm scope, firefighting flag over buildings that have firefighting.
   const workCounts = useMemo(() => {
     const active = { alarm: 0, ff: 0 };
-    const idle = { alarm: 0, ff: 0 };
+    let alarmScope = 0;
+    let ffScope = 0;
     for (const b of data?.buildings ?? []) {
-      if (isAlarmRemoved(b)) continue;
-      const aw = alarmWorkOf(b);
-      if (aw === "active") active.alarm += 1;
-      else if (aw === "idle") idle.alarm += 1;
+      alarmScope += 1;
+      if (alarmWorkOf(b) === "active") active.alarm += 1;
       if (parseFirefighting(b.notes).types.length === 0) continue;
-      const fw = ffWorkOf(b);
-      if (fw === "active") active.ff += 1;
-      else if (fw === "idle") idle.ff += 1;
+      ffScope += 1;
+      if (ffWorkOf(b) === "active") active.ff += 1;
     }
-    return { active, idle };
+    return {
+      active,
+      idle: { alarm: alarmScope - active.alarm, ff: ffScope - active.ff },
+    };
   }, [data?.buildings]);
   const filteredActive = filtered.filter((building) => !isRemoved(building));
   const activeActivityProgress = (activityId: string) => {
@@ -3334,12 +3390,12 @@ export default function HomeRoute() {
                             ))}
                             <tr className="border-b border-slate-100">
                               <td
-                                className="py-2 font-semibold text-emerald-700"
+                                className="py-2 font-semibold text-blue-700"
                                 title="Work is currently running on site (شغال)"
                               >
                                 <span
                                   aria-hidden="true"
-                                  className="me-2 inline-block h-2 w-2 rounded-full bg-emerald-500 align-middle"
+                                  className="me-2 inline-block h-2 w-2 rounded-full bg-blue-500 align-middle"
                                 />
                                 ACTIVE
                               </td>
@@ -3862,6 +3918,11 @@ export default function HomeRoute() {
                         <BuildingTable
                           buildings={filtered.slice(0, 6)}
                           onOpen={openBuilding}
+                          onToggleWork={
+                            dashboard.data?.userRole === "Site Manager"
+                              ? toggleBuildingWork
+                              : undefined
+                          }
                           onLocate={locateBuilding}
                           onAssignOnMap={
                             dashboard.data?.userRole === "Site Manager"
@@ -4246,6 +4307,11 @@ export default function HomeRoute() {
                         <BuildingTable
                           buildings={filtered.slice(0, 6)}
                           onOpen={openBuilding}
+                          onToggleWork={
+                            dashboard.data?.userRole === "Site Manager"
+                              ? toggleBuildingWork
+                              : undefined
+                          }
                           onLocate={locateBuilding}
                           onAssignOnMap={
                             dashboard.data?.userRole === "Site Manager"
@@ -4319,6 +4385,11 @@ export default function HomeRoute() {
                   <BuildingTable
                     buildings={filtered}
                     onOpen={openBuilding}
+                    onToggleWork={
+                      dashboard.data?.userRole === "Site Manager"
+                        ? toggleBuildingWork
+                        : undefined
+                    }
                     onLocate={locateBuilding}
                     onAssignOnMap={
                       dashboard.data?.userRole === "Site Manager"
@@ -6269,6 +6340,7 @@ function BuildingTable({
   onLocate,
   onEdit,
   onDelete,
+  onToggleWork,
 }: {
   buildings: Building[];
   onLocate?: (building: Building) => void;
@@ -6276,6 +6348,7 @@ function BuildingTable({
   onAssignOnMap?: (building: Building) => void;
   onEdit?: (building: Building) => void;
   onDelete?: (building: Building) => void;
+  onToggleWork?: (building: Building) => void;
 }) {
   const [sort, setSort] = useState<{
     key: "building" | "status" | "progress" | "weight";
@@ -6406,6 +6479,19 @@ function BuildingTable({
                   className="whitespace-nowrap rounded-md border border-slate-200 bg-white px-3 py-2 text-[11px] font-semibold text-[#335a72]"
                 >
                   Assign on map
+                </button>
+              )}
+              {onToggleWork && (
+                <button
+                  type="button"
+                  aria-label={`${workOf(building) === "active" ? "Mark IDLE" : "Mark ACTIVE"} ${splitBuildingName(building.name).title}`}
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    onToggleWork(building);
+                  }}
+                  className={`whitespace-nowrap rounded-full border px-2.5 py-1 text-[10px] font-bold ${workOf(building) === "active" ? "border-slate-300 bg-white text-slate-600 hover:bg-slate-50" : "border-blue-300 bg-blue-50 text-blue-700 hover:bg-blue-100"}`}
+                >
+                  {workOf(building) === "active" ? "Mark IDLE" : "Mark ACTIVE"}
                 </button>
               )}
               {onEdit && (
@@ -6540,6 +6626,21 @@ function BuildingTable({
                 </td>
                 <td className="px-4 py-3.5">
                   <div className="flex items-center gap-2">
+                    {onToggleWork && (
+                      <button
+                        type="button"
+                        aria-label={`${workOf(building) === "active" ? "Mark IDLE" : "Mark ACTIVE"} ${splitBuildingName(building.name).title}`}
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          onToggleWork(building);
+                        }}
+                        className={`whitespace-nowrap rounded-full border px-2 py-0.5 text-[10px] font-bold ${workOf(building) === "active" ? "border-slate-300 bg-white text-slate-600 hover:bg-slate-50" : "border-blue-300 bg-blue-50 text-blue-700 hover:bg-blue-100"}`}
+                      >
+                        {workOf(building) === "active"
+                          ? "Mark IDLE"
+                          : "Mark ACTIVE"}
+                      </button>
+                    )}
                     {onEdit && (
                       <button
                         type="button"
