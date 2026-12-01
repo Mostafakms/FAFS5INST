@@ -751,10 +751,12 @@ function StatusFilterChips({
   workValue,
   onWorkChange,
   workCounts,
+  hideWork,
 }: {
   value: string[];
   onChange: (next: string[]) => void;
   counts: Record<string, number>;
+  hideWork?: boolean;
   workValue?: string[];
   onWorkChange?: (next: string[]) => void;
   workCounts?: Record<string, number>;
@@ -799,7 +801,7 @@ function StatusFilterChips({
           </button>
         );
       })}
-      {workValue && onWorkChange && (
+      {!hideWork && workValue && onWorkChange && (
         <>
           <span className="mx-1 hidden h-8 w-px bg-slate-200 sm:inline-block" />
           {(["active", "idle"] as const).map((work) => {
@@ -825,6 +827,42 @@ function StatusFilterChips({
           })}
         </>
       )}
+    </div>
+  );
+}
+
+function WorkFilterChips({
+  value,
+  onChange,
+  counts,
+}: {
+  value: string[];
+  onChange: (next: string[]) => void;
+  counts: Record<string, number>;
+}) {
+  const chip = (active: boolean) =>
+    `inline-flex h-8 items-center gap-1 rounded-full border px-3 text-[11px] font-semibold ${active ? "border-[#142b3c] bg-[#142b3c] text-white" : "border-slate-200 bg-white text-slate-600 hover:border-slate-400"}`;
+  return (
+    <div role="group" aria-label="Filter by work" className="flex flex-wrap gap-1.5">
+      {(["active", "idle"] as const).map((work) => {
+        const active = value.includes(work);
+        return (
+          <button
+            key={work}
+            type="button"
+            aria-pressed={active}
+            onClick={() =>
+              onChange(
+                active ? value.filter((item) => item !== work) : [...value, work],
+              )
+            }
+            className={chip(active)}
+          >
+            {work === "active" ? "ACTIVE" : "IDLE"}
+            <span className="opacity-70">{counts[work] ?? 0}</span>
+          </button>
+        );
+      })}
     </div>
   );
 }
@@ -4589,7 +4627,6 @@ export default function HomeRoute() {
                       <Legend color="bg-amber-500" label="In progress" />
                       <Legend color="bg-slate-300" label="Not started" />
                       <Legend color="bg-slate-500" label="Removed from scope" />
-                      <Legend color="bg-yellow-700" label="Paused" />
                       <Legend color="bg-red-600" label="Hold" />
                       <div className="w-full">
                         <StatusFilterChips
@@ -5037,10 +5074,16 @@ export default function HomeRoute() {
                                 <StatusFilterChips
                                   value={statusFilter}
                                   onChange={setStatusFilter}
-                                  workValue={workFilter}
-                                  onWorkChange={setWorkFilter}
-                                  workCounts={modeWorkCounts}
+                                  hideWork
                                   counts={modeStatusCounts}
+                                />
+                                <div className="mb-1.5 mt-3 text-[10px] font-bold uppercase tracking-wide text-slate-400">
+                                  Work
+                                </div>
+                                <WorkFilterChips
+                                  value={workFilter}
+                                  onChange={setWorkFilter}
+                                  counts={modeWorkCounts}
                                 />
                                 <div className="mb-1.5 mt-3 text-[10px] font-bold uppercase tracking-wide text-slate-400">
                                   Firefighting
