@@ -1152,6 +1152,9 @@ export default function HomeRoute() {
   >({});
   const [activityWeightFeedback, setActivityWeightFeedback] = useState("");
   const [activityWeightEditing, setActivityWeightEditing] = useState(false);
+  const [ffWeightEditing, setFfWeightEditing] = useState(false);
+  const [ffWeightDrafts, setFfWeightDrafts] = useState<string[]>([]);
+  const [ffWeightFeedback, setFfWeightFeedback] = useState("");
   const [mapFile, setMapFile] = useState<File | null>(null);
   const [mapFeedback, setMapFeedback] = useState("");
   const [locateRequest, setLocateRequest] = useState({ id: "", n: 0 });
@@ -1646,7 +1649,11 @@ export default function HomeRoute() {
   >("set-firefighting-weights", {
     onSuccess: async () => {
       await dashboard.refetch();
+      setFfWeightEditing(false);
+      setFfWeightDrafts([]);
+      setFfWeightFeedback("Firefighting weights saved.");
     },
+    onError: (error) => setFfWeightFeedback(error.message),
   });
   const managedUsers = useActionQuery<ManagedUser[]>(
     "list-project-users",
@@ -3381,7 +3388,7 @@ export default function HomeRoute() {
                                   `${ffDash.unitsDone} / ${ffDash.unitsTotal}`,
                                 ],
                                 ["Finished", ffDash.statusCount["Finished"] ?? 0],
-                                ["Delayed", ffDash.statusCount["Delayed"] ?? 0],
+                                ["Hold", ffDash.statusCount["Delayed"] ?? 0],
                               ] as [string, number | string][]
                             ).map(([label, value]) => (
                               <div
@@ -3801,7 +3808,7 @@ export default function HomeRoute() {
                                   "Finished",
                                   statusStats["Finished"]?.count ?? 0,
                                 ],
-                                ["Delayed", statusStats["Delayed"]?.count ?? 0],
+                                ["Hold", statusStats["Delayed"]?.count ?? 0],
                               ] as [string, number][]
                             ).map(([label, value]) => (
                               <div
@@ -4230,6 +4237,79 @@ export default function HomeRoute() {
                       {`${ffDash.total} buildings with firefighting`}
                     </span>
                   </div>
+                  {data.userRole === "Site Manager" && (
+                    <div className="mb-3 flex items-center justify-end gap-2">
+                      {ffWeightEditing ? (
+                        <>
+                          <span className="text-xs text-slate-500">
+                            Total:{" "}
+                            {Number(
+                              FIREFIGHTING_ACTIVITIES.reduce(
+                                (sum, _n, i) =>
+                                  sum +
+                                  Number(
+                                    ffWeightDrafts[i] ?? FF_ACT_WEIGHTS[i],
+                                  ),
+                                0,
+                              ).toFixed(1),
+                            )}
+                            %
+                          </span>
+                          <button
+                            onClick={() => {
+                              setFfWeightEditing(false);
+                              setFfWeightDrafts([]);
+                              setFfWeightFeedback("");
+                            }}
+                            className="rounded-md border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-600"
+                          >
+                            Cancel
+                          </button>
+                          <button
+                            onClick={() => {
+                              const weights = FIREFIGHTING_ACTIVITIES.map(
+                                (_n, i) =>
+                                  Number(ffWeightDrafts[i] ?? FF_ACT_WEIGHTS[i]),
+                              );
+                              if (
+                                weights.some(
+                                  (w) => !Number.isFinite(w) || w < 0 || w > 100,
+                                )
+                              ) {
+                                setFfWeightFeedback(
+                                  "Each weight must be between 0 and 100.",
+                                );
+                                return;
+                              }
+                              saveFfWeightsMutation.mutate({ weights });
+                            }}
+                            disabled={saveFfWeightsMutation.isPending}
+                            className="rounded-md bg-slate-800 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-50"
+                          >
+                            Save all
+                          </button>
+                        </>
+                      ) : (
+                        <button
+                          onClick={() => {
+                            setFfWeightDrafts(
+                              FF_ACT_WEIGHTS.map((w) => String(Number(w))),
+                            );
+                            setFfWeightEditing(true);
+                            setFfWeightFeedback("");
+                          }}
+                          className="rounded-md bg-slate-800 px-3 py-1.5 text-xs font-semibold text-white"
+                        >
+                          Edit
+                        </button>
+                      )}
+                    </div>
+                  )}
+                  {ffWeightFeedback && (
+                    <p role="status" className="mb-3 text-xs text-slate-600">
+                      {ffWeightFeedback}
+                    </p>
+                  )}
                   <div className="grid gap-4 md:grid-cols-2">
                     {FIREFIGHTING_ACTIVITIES.map((name, i) => (
                       <div
@@ -4237,8 +4317,41 @@ export default function HomeRoute() {
                         className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm"
                       >
                         <div className="flex items-start justify-between gap-3">
-                          <div className="text-sm font-bold text-[#1c3041]">
-                            {name}
+                          <div className="min-w-0 flex-1">
+                            <div className="text-sm font-bold text-[#1c3041]">
+                              {name}
+                            </div>
+                            <div className="mt-2 flex items-center gap-2 text-xs text-slate-400">
+                              {ffWeightEditing ? (
+                                <>
+                                  <label htmlFor={`ff-weight-${i}`}>Weight</label>
+                                  <input
+                                    id={`ff-weight-${i}`}
+                                    type="number"
+                                    min="0"
+                                    max="100"
+                                    step="0.1"
+                                    value={
+                                      ffWeightDrafts[i] ??
+                                      String(Number(FF_ACT_WEIGHTS[i]))
+                                    }
+                                    onChange={(event) =>
+                                      setFfWeightDrafts((current) => {
+                                        const next = [...current];
+                                        next[i] = event.target.value;
+                                        return next;
+                                      })
+                                    }
+                                    className="h-7 w-20 rounded-md border border-slate-200 px-2 text-xs text-slate-700 outline-none focus:border-slate-400"
+                                  />
+                                  <span>%</span>
+                                </>
+                              ) : (
+                                <span>
+                                  {`Weight ${Number(FF_ACT_WEIGHTS[i])}%`}
+                                </span>
+                              )}
+                            </div>
                           </div>
                           <div className="rounded-lg bg-slate-50 px-2.5 py-1.5 text-xs font-bold text-slate-600">
                             {pct(ffDash.activityAvg[i])}
@@ -4411,7 +4524,7 @@ export default function HomeRoute() {
                       <Legend color="bg-slate-300" label="Not started" />
                       <Legend color="bg-slate-500" label="Removed from scope" />
                       <Legend color="bg-yellow-700" label="Paused" />
-                      <Legend color="bg-red-600" label="Delayed" />
+                      <Legend color="bg-red-600" label="Hold" />
                       <div className="w-full">
                         <StatusFilterChips
                           value={statusFilter}
@@ -6606,7 +6719,6 @@ const FF_STATUS_ORDER: [string, string, string][] = [
 const FF_CHART_COLORS: Record<string, string> = {
   "Not started": "#cbd5e1",
   "In progress": "#f59e0b",
-  Hold: "#a16207",
   Delayed: "#dc2626",
   Finished: "#10b981",
 };
@@ -6679,7 +6791,8 @@ function FfChartCard({
 function FfStatusPie({ counts }: { counts: Record<string, number> }) {
   const rows = Object.keys(FF_CHART_COLORS).map((status) => ({
     status,
-    count: counts[status] ?? 0,
+    count:
+      (counts[status] ?? 0) + (status === "Delayed" ? (counts.Hold ?? 0) : 0),
   }));
   const total = rows.reduce((sum, r) => sum + r.count, 0);
   const radius = 52;
