@@ -6117,26 +6117,68 @@ export default function HomeRoute() {
                         </div>
                       )}
                       {mode !== "Firefighting" && (
-                        <div className="space-y-4">
-                          {selected.activities.map((activity) => (
-                            <div key={activity.id}>
-                              <div className="mb-2 flex justify-between gap-4">
-                                <div className="text-xs font-semibold text-slate-700">
-                                  {activity.name}
-                                  <span className="ms-2 font-normal text-slate-400">
-                                    {`${Number(activity.weight)}% weight`}
-                                  </span>
+                        <div className="mb-5 rounded-xl border border-slate-200 p-4">
+                          <div className="flex items-center justify-between gap-2">
+                            <div className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">
+                              Alarm
+                            </div>
+                            {data?.userRole === "Site Manager" &&
+                              !isAlarmRemoved(selected) && (
+                                <SystemWorkToggle
+                                  label="Alarm"
+                                  work={alarmWorkOf(selected)}
+                                  pending={saveWorkStateMutation.isPending}
+                                  onToggle={() =>
+                                    saveWorkStateMutation.mutate({
+                                      items: [
+                                        {
+                                          buildingId: selected.id,
+                                          system: "alarm",
+                                          work:
+                                            alarmWorkOf(selected) === "active"
+                                              ? "idle"
+                                              : "active",
+                                        },
+                                      ],
+                                    })
+                                  }
+                                />
+                              )}
+                          </div>
+                          <div className="mt-2 space-y-3">
+                            <div className="text-xs text-slate-600">
+                              <span className="font-semibold">Alarm status: </span>
+                              {statusLabel(buildingStatus(selected))}
+                            </div>
+                            <div className="rounded-lg bg-[#f5f7f8] p-4">
+                              <div className="flex items-center justify-between">
+                                <div className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">
+                                  Alarm building progress
                                 </div>
-                                <div className="text-xs font-semibold text-slate-600">
-                                  {pct(activity.progress)}
+                                <div className="text-2xl font-bold tracking-tight text-[#1b3345]">
+                                  {pct(selected.progress)}
                                 </div>
                               </div>
-                              <ProgressBar value={activity.progress} />
-                              <div className="mt-1 text-right text-[10px] text-slate-400">
-                                {`Contribution ${pct(activity.contribution)}`}
+                              <div className="mt-2 space-y-1.5">
+                                {selected.activities.map((activity) => (
+                                  <div
+                                    key={activity.id}
+                                    className="flex items-center justify-between gap-4 text-xs text-slate-500"
+                                  >
+                                    <span>
+                                      {activity.name}
+                                      <span className="ms-2 text-slate-400">
+                                        {`${Number(activity.weight)}% weight`}
+                                      </span>
+                                    </span>
+                                    <span className="font-semibold text-slate-700">
+                                      {pct(activity.progress)}
+                                    </span>
+                                  </div>
+                                ))}
                               </div>
                             </div>
-                          ))}
+                          </div>
                         </div>
                       )}
                       {hasFirefighting(selected) &&
@@ -6161,32 +6203,6 @@ export default function HomeRoute() {
                         )}
                       {!isAlarmRemoved(selected) && (
                         <div className="mt-4 rounded-xl border border-slate-200">
-                          {data?.userRole === "Site Manager" && (
-                            <div className="flex items-center justify-between gap-2 border-b border-slate-100 px-4 py-2">
-                              <span className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">
-                                Alarm
-                              </span>
-                              <SystemWorkToggle
-                                label="Alarm"
-                                work={alarmWorkOf(selected)}
-                                pending={saveWorkStateMutation.isPending}
-                                onToggle={() =>
-                                  saveWorkStateMutation.mutate({
-                                    items: [
-                                      {
-                                        buildingId: selected.id,
-                                        system: "alarm",
-                                        work:
-                                          alarmWorkOf(selected) === "active"
-                                            ? "idle"
-                                            : "active",
-                                      },
-                                    ],
-                                  })
-                                }
-                              />
-                            </div>
-                          )}
                           <button
                             type="button"
                             aria-expanded={bulkEditing}
