@@ -6145,39 +6145,26 @@ export default function HomeRoute() {
                                 />
                               )}
                           </div>
-                          <div className="mt-2 space-y-3">
-                            <div className="text-xs text-slate-600">
-                              <span className="font-semibold">Alarm status: </span>
-                              {statusLabel(buildingStatus(selected))}
-                            </div>
-                            <div className="rounded-lg bg-[#f5f7f8] p-4">
-                              <div className="flex items-center justify-between">
-                                <div className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">
-                                  Alarm building progress
-                                </div>
-                                <div className="text-2xl font-bold tracking-tight text-[#1b3345]">
-                                  {pct(selected.progress)}
-                                </div>
-                              </div>
-                              <div className="mt-2 space-y-1.5">
-                                {selected.activities.map((activity) => (
-                                  <div
-                                    key={activity.id}
-                                    className="flex items-center justify-between gap-4 text-xs text-slate-500"
-                                  >
-                                    <span>
-                                      {activity.name}
-                                      <span className="ms-2 text-slate-400">
-                                        {`${Number(activity.weight)}% weight`}
-                                      </span>
-                                    </span>
-                                    <span className="font-semibold text-slate-700">
-                                      {pct(activity.progress)}
+                          <div className="mt-3 space-y-4">
+                            {selected.activities.map((activity) => (
+                              <div key={activity.id}>
+                                <div className="mb-2 flex justify-between gap-4">
+                                  <div className="text-xs font-semibold text-slate-700">
+                                    {activity.name}
+                                    <span className="ms-2 font-normal text-slate-400">
+                                      {`${Number(activity.weight)}% weight`}
                                     </span>
                                   </div>
-                                ))}
+                                  <div className="text-xs font-semibold text-slate-600">
+                                    {pct(activity.progress)}
+                                  </div>
+                                </div>
+                                <ProgressBar value={activity.progress} />
+                                <div className="mt-1 text-right text-[10px] text-slate-400">
+                                  {`Contribution ${pct(activity.contribution)}`}
+                                </div>
                               </div>
-                            </div>
+                            ))}
                           </div>
                         </div>
                       )}
@@ -7729,28 +7716,34 @@ function FirefightingSection({
               {current.comment}
             </p>
           )}
-          <div className="rounded-lg bg-[#f5f7f8] p-3">
-            <div className="flex items-end justify-between">
-              <div className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">
-                Firefighting building progress
-              </div>
-              <div className="text-xl font-bold text-[#1b3345]" dir="ltr">
-                {pct(firefightingProgressOf(current))}
-              </div>
-            </div>
-            <div className="mt-2 space-y-1">
-              {FIREFIGHTING_ACTIVITIES.map((name, i) => (
-                <div
-                  key={name}
-                  className="flex items-baseline justify-between gap-3 text-[11px]"
-                >
-                  <span className="text-slate-500">{name}</span>
-                  <span className="font-semibold text-slate-700" dir="ltr">
-                    {current.progress[i].toFixed(0)}%
-                  </span>
-                </div>
-              ))}
-            </div>
+          <div className="space-y-4">
+            {(() => {
+              const wTotal = current.actWeights.reduce((x, y) => x + y, 0);
+              return FIREFIGHTING_ACTIVITIES.map((name, i) => {
+                const w =
+                  wTotal > 0 ? (current.actWeights[i] / wTotal) * 100 : 0;
+                const value = current.progress[i];
+                return (
+                  <div key={name}>
+                    <div className="mb-2 flex justify-between gap-4">
+                      <div className="text-xs font-semibold text-slate-700">
+                        {name}
+                        <span className="ms-2 font-normal text-slate-400">
+                          {`${Math.round(w * 10) / 10}% weight`}
+                        </span>
+                      </div>
+                      <div className="text-xs font-semibold text-slate-600">
+                        {pct(value)}
+                      </div>
+                    </div>
+                    <ProgressBar value={value} />
+                    <div className="mt-1 text-right text-[10px] text-slate-400">
+                      {`Contribution ${pct((value * w) / 100)}`}
+                    </div>
+                  </div>
+                );
+              });
+            })()}
           </div>
         </div>
       )}
