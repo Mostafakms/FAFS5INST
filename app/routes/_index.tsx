@@ -763,6 +763,10 @@ function StatusFilterChips({
 }) {
   const chip = (active: boolean) =>
     `inline-flex h-8 items-center gap-1 rounded-full border px-3 text-[11px] font-semibold ${active ? "border-[#142b3c] bg-[#142b3c] text-white" : "border-slate-200 bg-white text-slate-600 hover:border-slate-400"}`;
+  const workChip = (work: "active" | "idle", active: boolean) =>
+    work === "active"
+      ? `inline-flex h-8 items-center gap-1 rounded-full border px-3 text-[11px] font-semibold ${active ? "border-blue-600 bg-blue-600 text-white" : "border-blue-300 bg-blue-50 text-blue-700 hover:border-blue-500"}`
+      : `inline-flex h-8 items-center gap-1 rounded-full border px-3 text-[11px] font-semibold ${active ? "border-slate-500 bg-slate-500 text-white" : "border-slate-200 bg-white text-slate-600 hover:border-slate-400"}`;
   return (
     <div
       role="group"
@@ -818,7 +822,7 @@ function StatusFilterChips({
                       : [...workValue, work],
                   )
                 }
-                className={chip(active)}
+                className={workChip(work, active)}
               >
                 {work === "active" ? "ACTIVE" : "IDLE"}
                 <span className="opacity-70">{workCounts?.[work] ?? 0}</span>
@@ -840,8 +844,10 @@ function WorkFilterChips({
   onChange: (next: string[]) => void;
   counts: Record<string, number>;
 }) {
-  const chip = (active: boolean) =>
-    `inline-flex h-8 items-center gap-1 rounded-full border px-3 text-[11px] font-semibold ${active ? "border-[#142b3c] bg-[#142b3c] text-white" : "border-slate-200 bg-white text-slate-600 hover:border-slate-400"}`;
+  const chip = (work: "active" | "idle", active: boolean) =>
+    work === "active"
+      ? `inline-flex h-8 items-center gap-1 rounded-full border px-3 text-[11px] font-semibold ${active ? "border-blue-600 bg-blue-600 text-white" : "border-blue-300 bg-blue-50 text-blue-700 hover:border-blue-500"}`
+      : `inline-flex h-8 items-center gap-1 rounded-full border px-3 text-[11px] font-semibold ${active ? "border-slate-500 bg-slate-500 text-white" : "border-slate-200 bg-white text-slate-600 hover:border-slate-400"}`;
   return (
     <div role="group" aria-label="Filter by work" className="flex flex-wrap gap-1.5">
       {(["active", "idle"] as const).map((work) => {
@@ -856,7 +862,7 @@ function WorkFilterChips({
                 active ? value.filter((item) => item !== work) : [...value, work],
               )
             }
-            className={chip(active)}
+            className={chip(work, active)}
           >
             {work === "active" ? "ACTIVE" : "IDLE"}
             <span className="opacity-70">{counts[work] ?? 0}</span>
@@ -962,11 +968,11 @@ function WorkBadge({
           ? "Work is currently running on this building."
           : "No work is running on this building right now."
       }
-      className={`ms-2 inline-flex items-center gap-1 rounded-full border px-1.5 py-0.5 align-middle text-[10px] font-bold ${active ? "border-emerald-300 bg-emerald-50 text-emerald-700" : "border-slate-300 bg-slate-50 text-slate-500"}`}
+      className={`ms-2 inline-flex items-center gap-1 rounded-full border px-1.5 py-0.5 align-middle text-[10px] font-bold ${active ? "border-blue-300 bg-blue-50 text-blue-700" : "border-slate-300 bg-slate-50 text-slate-500"}`}
     >
       <span
         aria-hidden="true"
-        className={`h-1.5 w-1.5 rounded-full ${active ? "bg-emerald-500" : "bg-slate-400"}`}
+        className={`h-1.5 w-1.5 rounded-full ${active ? "bg-blue-500" : "bg-slate-400"}`}
       />
       {compact ? null : <span>{active ? "ACTIVE" : "IDLE"}</span>}
     </span>
@@ -5979,7 +5985,7 @@ export default function HomeRoute() {
                                   ],
                                 })
                               }
-                              className={`rounded-full border px-2 py-0.5 text-[10px] font-bold ${workOf(selected) === "active" ? "border-slate-300 bg-white text-slate-600 hover:bg-slate-50" : "border-emerald-300 bg-emerald-50 text-emerald-700 hover:bg-emerald-100"}`}
+                              className={`rounded-full border px-2 py-0.5 text-[10px] font-bold ${workOf(selected) === "active" ? "border-slate-300 bg-white text-slate-600 hover:bg-slate-50" : "border-blue-300 bg-blue-50 text-blue-700 hover:bg-blue-100"}`}
                             >
                               {workOf(selected) === "active"
                                 ? "Mark IDLE"
