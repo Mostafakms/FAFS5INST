@@ -748,10 +748,16 @@ function StatusFilterChips({
   value,
   onChange,
   counts,
+  workValue,
+  onWorkChange,
+  workCounts,
 }: {
   value: string[];
   onChange: (next: string[]) => void;
   counts: Record<string, number>;
+  workValue?: string[];
+  onWorkChange?: (next: string[]) => void;
+  workCounts?: Record<string, number>;
 }) {
   const chip = (active: boolean) =>
     `inline-flex h-8 items-center gap-1 rounded-full border px-3 text-[11px] font-semibold ${active ? "border-[#142b3c] bg-[#142b3c] text-white" : "border-slate-200 bg-white text-slate-600 hover:border-slate-400"}`;
@@ -793,6 +799,32 @@ function StatusFilterChips({
           </button>
         );
       })}
+      {workValue && onWorkChange && (
+        <>
+          <span className="mx-1 hidden h-8 w-px bg-slate-200 sm:inline-block" />
+          {(["active", "idle"] as const).map((work) => {
+            const active = workValue.includes(work);
+            return (
+              <button
+                key={work}
+                type="button"
+                aria-pressed={active}
+                onClick={() =>
+                  onWorkChange(
+                    active
+                      ? workValue.filter((item) => item !== work)
+                      : [...workValue, work],
+                  )
+                }
+                className={chip(active)}
+              >
+                {work === "active" ? "ACTIVE" : "IDLE"}
+                <span className="opacity-70">{workCounts?.[work] ?? 0}</span>
+              </button>
+            );
+          })}
+        </>
+      )}
     </div>
   );
 }
@@ -862,6 +894,19 @@ const ffWorkOf = (building: Building): string => {
 // toggles only its own flag.
 const workOf = (building: Building): string =>
   VIEW_MODE === "Firefighting" ? ffWorkOf(building) : alarmWorkOf(building);
+// ACTIVE/IDLE filter: Alarm tab uses the alarm flag, Firefighting tab the
+// firefighting flag, Total tab matches either system's flag.
+const matchesWork = (building: Building, filter: string[]): boolean => {
+  if (filter.length === 0) return true;
+  const flags =
+    VIEW_MODE === "Firefighting"
+      ? [ffWorkOf(building)]
+      : VIEW_MODE === "Alarm"
+        ? [alarmWorkOf(building)]
+        : [alarmWorkOf(building), ffWorkOf(building)];
+  return flags.some((flag) => flag !== "" && filter.includes(flag));
+};
+
 function WorkBadge({
   building,
   compact = false,
@@ -1003,6 +1048,7 @@ export default function HomeRoute() {
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<string[]>([]);
   const [ffFilter, setFfFilter] = useState<string[]>([]);
+  const [workFilter, setWorkFilter] = useState<string[]>([]);
   const [mode, setModeState] = useState<ViewMode>("Total");
   VIEW_MODE = mode;
   const dashTab = mode;
@@ -1170,7 +1216,7 @@ export default function HomeRoute() {
   const [mapFullscreen, setMapFullscreen] = useState(false);
   const [mapFiltersOpen, setMapFiltersOpen] = useState(false);
   const mapFilterCount =
-    statusFilter.length + ffFilter.length;
+    statusFilter.length + ffFilter.length + workFilter.length;
   const mapViewportRef = useRef<HTMLDivElement>(null);
   const mapShellRef = useRef<HTMLDivElement>(null);
   const [mapAspect, setMapAspect] = useState(3877 / 2009);
@@ -2011,6 +2057,7 @@ export default function HomeRoute() {
           statusFilter.includes(buildingStatus(building)),
       )
       .filter((building) => matchesFirefightingFilter(building, ffFilter))
+      .filter((building) => matchesWork(building, workFilter))
       .sort((a, b) => {
         if (a.id === selectedMapBuildingId) return -1;
         if (b.id === selectedMapBuildingId) return 1;
@@ -2170,6 +2217,7 @@ export default function HomeRoute() {
     selectedMapBuildingId,
     statusFilter,
     ffFilter,
+    workFilter,
   ]);
   const mapBuildingSearchResults = useMemo(() => {
     const query = mapBuildingSearch.trim().toLowerCase();
@@ -2185,17 +2233,32 @@ export default function HomeRoute() {
           (statusFilter.length === 0 ||
             statusFilter.includes(buildingStatus(building))) &&
           matchesFirefightingFilter(building, ffFilter) &&
+          matchesWork(building, workFilter) &&
           `${building.buildingNumber} ${building.name} ${buildingStatus(building)} ${statusLabel(buildingStatus(building))} ${building.statusReason} ${parseFirefighting(building.notes).types.join(" ")} ${parseFirefighting(building.notes).comment} ${hasPanel(building) ? `panel ${panelOf(building)}` : ""} ${alarmWorkOf(building) === "active" ? "alarm ACTIVE شغال" : alarmWorkOf(building) === "idle" ? "alarm IDLE واقف" : ""} ${ffWorkOf(building) === "active" ? "firefighting ACTIVE شغال" : ffWorkOf(building) === "idle" ? "firefighting IDLE واقف" : ""}`
             .toLowerCase()
             .includes(search.toLowerCase()),
       ),
-    [modeBuildings, mode, search, statusFilter, ffFilter],
+    [modeBuildings, mode, search, statusFilter, ffFilter, workFilter],
   );
   const modeStatusCounts = useMemo(() => {
     const counts: Record<string, number> = {};
     for (const building of modeBuildings) {
       const status = buildingStatus(building);
       counts[status] = (counts[status] ?? 0) + 1;
+    }
+    return counts;
+  }, [modeBuildings, mode]);
+  const modeWorkCounts = useMemo(() => {
+    const counts: Record<string, number> = { active: 0, idle: 0 };
+    for (const building of modeBuildings) {
+      const flags =
+        mode === "Firefighting"
+          ? [ffWorkOf(building)]
+          : mode === "Alarm"
+            ? [alarmWorkOf(building)]
+            : [alarmWorkOf(building), ffWorkOf(building)];
+      if (flags.includes("active")) counts.active += 1;
+      if (flags.includes("idle")) counts.idle += 1;
     }
     return counts;
   }, [modeBuildings, mode]);
@@ -4197,6 +4260,9 @@ export default function HomeRoute() {
                     <StatusFilterChips
                       value={statusFilter}
                       onChange={setStatusFilter}
+                      workValue={workFilter}
+                      onWorkChange={setWorkFilter}
+                      workCounts={modeWorkCounts}
                       counts={modeStatusCounts}
                     />
                     <div className="mt-2">
@@ -4529,6 +4595,9 @@ export default function HomeRoute() {
                         <StatusFilterChips
                           value={statusFilter}
                           onChange={setStatusFilter}
+                          workValue={workFilter}
+                          onWorkChange={setWorkFilter}
+                          workCounts={modeWorkCounts}
                           counts={modeStatusCounts}
                         />
                         <div className="mt-1.5">
@@ -4968,6 +5037,9 @@ export default function HomeRoute() {
                                 <StatusFilterChips
                                   value={statusFilter}
                                   onChange={setStatusFilter}
+                                  workValue={workFilter}
+                                  onWorkChange={setWorkFilter}
+                                  workCounts={modeWorkCounts}
                                   counts={modeStatusCounts}
                                 />
                                 <div className="mb-1.5 mt-3 text-[10px] font-bold uppercase tracking-wide text-slate-400">
@@ -5147,7 +5219,8 @@ export default function HomeRoute() {
                                     statusFilter.includes(
                                       buildingStatus(building),
                                     )) &&
-                                  matchesFirefightingFilter(building, ffFilter),
+                                  matchesFirefightingFilter(building, ffFilter) &&
+                                  matchesWork(building, workFilter),
                               )
                               .map((building) => {
                                 const points = building.geometry!.points;
@@ -5254,7 +5327,8 @@ export default function HomeRoute() {
                                     statusFilter.includes(
                                       buildingStatus(building),
                                     )) &&
-                                  matchesFirefightingFilter(building, ffFilter),
+                                  matchesFirefightingFilter(building, ffFilter) &&
+                                  matchesWork(building, workFilter),
                               )
                               .map((building) => {
                                 const pts = building.geometry!.points;
