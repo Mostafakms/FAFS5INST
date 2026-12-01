@@ -781,10 +781,7 @@ function StatusFilterChips({
       >
         All
       </button>
-      {(VIEW_MODE === "Firefighting"
-        ? STATUS_FILTER_OPTIONS
-        : STATUS_FILTER_OPTIONS.filter((status) => status !== "Hold")
-      ).map((status) => {
+      {STATUS_FILTER_OPTIONS.filter((status) => status !== "Hold").map((status) => {
         const active = value.includes(status);
         return (
           <button
