@@ -2291,6 +2291,23 @@ export default function HomeRoute() {
     const entry = statusStats[status];
     return entry && entry.count > 0 ? entry.sum / entry.count : 0;
   };
+  // ACTIVE/IDLE work-flag counts, per system: alarm flag counted over the
+  // active alarm scope, firefighting flag over buildings that have firefighting.
+  const workCounts = useMemo(() => {
+    const active = { alarm: 0, ff: 0 };
+    const idle = { alarm: 0, ff: 0 };
+    for (const b of data?.buildings ?? []) {
+      if (isAlarmRemoved(b)) continue;
+      const aw = alarmWorkOf(b);
+      if (aw === "active") active.alarm += 1;
+      else if (aw === "idle") idle.alarm += 1;
+      if (parseFirefighting(b.notes).types.length === 0) continue;
+      const fw = ffWorkOf(b);
+      if (fw === "active") active.ff += 1;
+      else if (fw === "idle") idle.ff += 1;
+    }
+    return { active, idle };
+  }, [data?.buildings]);
   const filteredActive = filtered.filter((building) => !isRemoved(building));
   const activeActivityProgress = (activityId: string) => {
     const buildings =
@@ -3051,31 +3068,81 @@ export default function HomeRoute() {
                 <>
                   {dashTab === "Total" && (
                     <>
-                      <section className="grid gap-3 sm:grid-cols-3">
-                        {(
-                          [
-                            ["Alarm progress", data.overall],
-                            ["Firefighting progress", ffDash.avg],
-                            ["Project overall progress", ffDash.combined],
-                          ] as [string, number][]
-                        ).map(([label, value]) => (
-                          <div
-                            key={label}
-                            className="rounded-xl border border-slate-200 bg-white p-4"
-                          >
-                            <div className="text-[11px] font-semibold text-slate-500">
-                              {label}
+                      <section className="grid gap-3">
+                        <div className="relative overflow-hidden rounded-xl bg-[#142b3c] p-5 text-white shadow-[0_4px_16px_rgba(20,43,60,0.12)]">
+                          <div className="absolute -right-5 -top-10 h-32 w-32 rounded-full border-[18px] border-white/[0.04]" />
+                          <div className="flex flex-wrap items-end justify-between gap-4">
+                            <div>
+                              <div className="text-[11px] font-semibold uppercase tracking-[0.1em] text-slate-300">
+                                Project overall progress
+                              </div>
+                              <div className="mt-2 flex items-end gap-2">
+                                <strong
+                                  className="text-[36px] leading-none tracking-[-0.04em]"
+                                  dir="ltr"
+                                >
+                                  {pct(ffDash.combined)}
+                                </strong>
+                              </div>
                             </div>
-                            <div
-                              className="text-2xl font-bold text-[#142636]"
-                              dir="ltr"
-                            >
-                              {pct(value)}
+                            <div className="min-w-[200px] flex-1 sm:max-w-md">
+                              <div className="h-1.5 overflow-hidden rounded-full bg-white/15">
+                                <div
+                                  className="h-full rounded-full bg-amber-400"
+                                  style={{
+                                    width: `${Math.max(0, Math.min(100, ffDash.combined))}%`,
+                                  }}
+                                />
+                              </div>
+                              <div
+                                className="mt-2 text-[10px] text-slate-400"
+                                dir="ltr"
+                              >
+                                {`Overall = ${OVERALL_WEIGHTS.alarm * 100}% alarm + ${OVERALL_WEIGHTS.firefighting * 100}% firefighting · ${ffDash.total} buildings with firefighting`}
+                              </div>
                             </div>
-                            <ProgressBar value={value} />
                           </div>
-                        ))}
-                        <div className="rounded-xl border border-slate-200 bg-white p-4 sm:col-span-3">
+                        </div>
+                        <div className="grid gap-3 sm:grid-cols-2">
+                          {(
+                            [
+                              [
+                                "Alarm progress",
+                                data.overall,
+                                `${data.buildings.filter((b) => !isAlarmRemoved(b)).length} buildings`,
+                              ],
+                              [
+                                "Firefighting progress",
+                                ffDash.avg,
+                                `${ffDash.total} buildings`,
+                              ],
+                            ] as [string, number, string][]
+                          ).map(([label, value, hint]) => (
+                            <div
+                              key={label}
+                              className="rounded-xl border border-slate-200 bg-white p-4"
+                            >
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="text-[11px] font-semibold text-slate-500">
+                                  {label}
+                                </span>
+                                <span className="text-[10px] text-slate-400">
+                                  {hint}
+                                </span>
+                              </div>
+                              <div
+                                className="mt-1 text-2xl font-bold text-[#142636]"
+                                dir="ltr"
+                              >
+                                {pct(value)}
+                              </div>
+                              <div className="mt-2">
+                                <ProgressBar value={value} />
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                        <div className="rounded-xl border border-slate-200 bg-white p-4">
                           <div className="text-[11px] font-semibold text-slate-500">
                             Firefighting buildings by type
                           </div>
@@ -3101,17 +3168,14 @@ export default function HomeRoute() {
                               </div>
                             ))}
                           </div>
-                          <div
-                            className="mt-2 text-[11px] text-slate-400"
-                            dir="ltr"
-                          >
-                            {`Overall = ${OVERALL_WEIGHTS.alarm * 100}% alarm + ${OVERALL_WEIGHTS.firefighting * 100}% firefighting · ${ffDash.total} buildings with firefighting`}
-                          </div>
                         </div>
                       </section>
                       <section className="mt-4 rounded-xl border border-slate-200 bg-white p-4">
-                        <div className="mb-2 text-[11px] font-semibold text-slate-500">
+                        <div className="mb-1 text-[12px] font-bold text-slate-700">
                           Building status, alarm and firefighting
+                        </div>
+                        <div className="mb-3 text-[11px] text-slate-400">
+                          Number of buildings in each status, per system
                         </div>
                         <table className="w-full text-start text-xs">
                           <thead>
@@ -3119,31 +3183,89 @@ export default function HomeRoute() {
                               <th className="py-2 text-start font-semibold">
                                 Status
                               </th>
-                              <th className="py-2 text-start font-semibold">
+                              <th className="py-2 text-end font-semibold">
                                 Alarm
                               </th>
-                              <th className="py-2 text-start font-semibold">
+                              <th className="py-2 text-end font-semibold">
                                 Firefighting
                               </th>
                             </tr>
                           </thead>
                           <tbody>
-                            {FF_STATUS_ORDER.map(([status]) => (
+                            {FF_STATUS_ORDER.map(([status, dot]) => (
                               <tr
                                 key={status}
                                 className="border-b border-slate-100"
                               >
                                 <td className="py-2 font-semibold text-slate-700">
+                                  <span
+                                    aria-hidden="true"
+                                    className={`me-2 inline-block h-2 w-2 rounded-full align-middle ${dot}`}
+                                  />
                                   {statusLabel(status)}
                                 </td>
-                                <td className="py-2 tabular-nums" dir="ltr">
+                                <td
+                                  className="py-2 text-end tabular-nums"
+                                  dir="ltr"
+                                >
                                   {statusStats[status]?.count ?? 0}
                                 </td>
-                                <td className="py-2 tabular-nums" dir="ltr">
+                                <td
+                                  className="py-2 text-end tabular-nums"
+                                  dir="ltr"
+                                >
                                   {ffDash.statusCount[status] ?? 0}
                                 </td>
                               </tr>
                             ))}
+                            <tr className="border-b border-slate-100">
+                              <td
+                                className="py-2 font-semibold text-emerald-700"
+                                title="Work is currently running on site (شغال)"
+                              >
+                                <span
+                                  aria-hidden="true"
+                                  className="me-2 inline-block h-2 w-2 rounded-full bg-emerald-500 align-middle"
+                                />
+                                ACTIVE
+                              </td>
+                              <td
+                                className="py-2 text-end tabular-nums"
+                                dir="ltr"
+                              >
+                                {workCounts.active.alarm}
+                              </td>
+                              <td
+                                className="py-2 text-end tabular-nums"
+                                dir="ltr"
+                              >
+                                {workCounts.active.ff}
+                              </td>
+                            </tr>
+                            <tr>
+                              <td
+                                className="py-2 font-semibold text-slate-500"
+                                title="No work is running right now (واقف)"
+                              >
+                                <span
+                                  aria-hidden="true"
+                                  className="me-2 inline-block h-2 w-2 rounded-full bg-slate-400 align-middle"
+                                />
+                                IDLE
+                              </td>
+                              <td
+                                className="py-2 text-end tabular-nums"
+                                dir="ltr"
+                              >
+                                {workCounts.idle.alarm}
+                              </td>
+                              <td
+                                className="py-2 text-end tabular-nums"
+                                dir="ltr"
+                              >
+                                {workCounts.idle.ff}
+                              </td>
+                            </tr>
                           </tbody>
                         </table>
                       </section>
