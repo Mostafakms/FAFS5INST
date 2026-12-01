@@ -6035,34 +6035,6 @@ export default function HomeRoute() {
                           <span className="text-xs font-semibold text-slate-600">
                             {statusLabel(buildingStatus(selected))}
                           </span>
-                          {data?.userRole === "Site Manager" && (
-                            <button
-                              type="button"
-                              disabled={saveWorkStateMutation.isPending}
-                              onClick={() =>
-                                saveWorkStateMutation.mutate({
-                                  items: [
-                                    {
-                                      buildingId: selected.id,
-                                      system:
-                                        VIEW_MODE === "Firefighting"
-                                          ? "firefighting"
-                                          : "alarm",
-                                      work:
-                                        workOf(selected) === "active"
-                                          ? "idle"
-                                          : "active",
-                                    },
-                                  ],
-                                })
-                              }
-                              className={`rounded-full border px-2 py-0.5 text-[10px] font-bold ${workOf(selected) === "active" ? "border-slate-300 bg-white text-slate-600 hover:bg-slate-50" : "border-blue-300 bg-blue-50 text-blue-700 hover:bg-blue-100"}`}
-                            >
-                              {workOf(selected) === "active"
-                                ? "Mark IDLE"
-                                : "Mark ACTIVE"}
-                            </button>
-                          )}
                           {reasonOf(selected) && (
                             <span className="text-xs text-slate-400">
                               {reasonOf(selected)}
@@ -6109,6 +6081,25 @@ export default function HomeRoute() {
                           canEdit={data?.userRole === "Site Manager"}
                           saving={saveFirefightingMutation.isPending}
                           feedback={firefightingFeedback}
+                          workPending={saveWorkStateMutation.isPending}
+                          onToggleWork={
+                            data?.userRole === "Site Manager" &&
+                            hasFirefighting(selected)
+                              ? () =>
+                                  saveWorkStateMutation.mutate({
+                                    items: [
+                                      {
+                                        buildingId: selected.id,
+                                        system: "firefighting",
+                                        work:
+                                          ffWorkOf(selected) === "active"
+                                            ? "idle"
+                                            : "active",
+                                      },
+                                    ],
+                                  })
+                              : undefined
+                          }
                           onSave={(types, comment, progress, status, reason) =>
                             saveFirefightingMutation.mutate({
                               buildingId: selected.id,
@@ -6173,6 +6164,32 @@ export default function HomeRoute() {
                         )}
                       {!isAlarmRemoved(selected) && (
                         <div className="mt-4 rounded-xl border border-slate-200">
+                          {data?.userRole === "Site Manager" && (
+                            <div className="flex items-center justify-between gap-2 border-b border-slate-100 px-4 py-2">
+                              <span className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">
+                                Alarm
+                              </span>
+                              <SystemWorkToggle
+                                label="Alarm"
+                                work={alarmWorkOf(selected)}
+                                pending={saveWorkStateMutation.isPending}
+                                onToggle={() =>
+                                  saveWorkStateMutation.mutate({
+                                    items: [
+                                      {
+                                        buildingId: selected.id,
+                                        system: "alarm",
+                                        work:
+                                          alarmWorkOf(selected) === "active"
+                                            ? "idle"
+                                            : "active",
+                                      },
+                                    ],
+                                  })
+                                }
+                              />
+                            </div>
+                          )}
                           <button
                             type="button"
                             aria-expanded={bulkEditing}
@@ -7573,17 +7590,53 @@ function FirefightingProgressCard({
   );
 }
 
+function SystemWorkToggle({
+  label,
+  work,
+  pending,
+  onToggle,
+}: {
+  label: string;
+  work: string;
+  pending?: boolean;
+  onToggle: () => void;
+}) {
+  const active = work === "active";
+  return (
+    <span className="flex items-center gap-2">
+      <span
+        className={`rounded-full border px-2 py-0.5 text-[10px] font-bold ${active ? "border-blue-300 bg-blue-50 text-blue-700" : "border-slate-200 bg-white text-slate-500"}`}
+      >
+        {`${label} ${active ? "ACTIVE" : "IDLE"}`}
+      </span>
+      <button
+        type="button"
+        disabled={pending}
+        onClick={onToggle}
+        aria-label={`${label}: ${active ? "Mark IDLE" : "Mark ACTIVE"}`}
+        className="rounded-full border border-slate-300 bg-white px-2 py-0.5 text-[10px] font-bold text-slate-600 hover:bg-slate-50 disabled:opacity-50"
+      >
+        {active ? "Mark IDLE" : "Mark ACTIVE"}
+      </button>
+    </span>
+  );
+}
+
 function FirefightingSection({
   building,
   canEdit,
   saving,
   feedback,
   onSave,
+  onToggleWork,
+  workPending,
 }: {
   building: Building;
   canEdit: boolean;
   saving: boolean;
   feedback: string;
+  onToggleWork?: () => void;
+  workPending?: boolean;
   onSave: (
     types: string[],
     comment: string,
@@ -7623,6 +7676,14 @@ function FirefightingSection({
         <div className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">
           Firefighting
         </div>
+        {onToggleWork && (
+          <SystemWorkToggle
+            label="Firefighting"
+            work={ffWorkOf(building)}
+            pending={workPending}
+            onToggle={onToggleWork}
+          />
+        )}
         {canEdit && !editing && (
           <button
             type="button"
