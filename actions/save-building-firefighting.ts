@@ -9,7 +9,7 @@ const TYPES = ["Water Spray", "FM-200", "CO2"] as const;
 
 export default defineAction({
   description:
-    "Set which firefighting systems a building has (Water Spray, FM-200, CO2) and a comment with the exact location. Site Manager only. Alarm data is not changed.",
+    "Set which firefighting systems a building has (Water Spray, FM-200, CO2) and a comment with the exact location. Site Manager (full edit) or Supervisor (progress values only). Alarm data is not changed.",
   schema: z.object({
     buildingId: z.string().min(1),
     types: z.array(z.enum(TYPES)).max(3),
@@ -53,8 +53,9 @@ export default defineAction({
         ),
       )
       .limit(1);
-    if (!user || user.role !== "Site Manager")
-      fail("Only the Site Manager can edit firefighting details", {
+    const isManager = user?.role === "Site Manager";
+    if (!user || (!isManager && user.role !== "Supervisor"))
+      fail("Only the Site Manager or a Supervisor can edit firefighting", {
         statusCode: 403,
       });
     const [building] = await db
@@ -80,9 +81,6 @@ export default defineAction({
           statusCode: 409,
         });
     }
-    if (status && !(reason ?? "").trim())
-      fail("A reason is required for this status", { statusCode: 400 });
-    const unique = TYPES.filter((type) => types.includes(type));
     // Keep units that the caller did not send.
     let stored: { units?: unknown[] } = {};
     try {
@@ -90,6 +88,35 @@ export default defineAction({
     } catch {
       stored = {};
     }
+    if (!isManager) {
+      // A Supervisor can only change progress values. Systems, description,
+      // status and the units' names and weights stay as stored.
+      const s = stored as {
+        types?: any[];
+        comment?: string;
+        status?: string;
+        reason?: string;
+        units?: any[];
+      };
+      if (!s.types || !s.types.length)
+        fail("Only the Site Manager can add firefighting", {
+          statusCode: 403,
+        });
+      types = s.types as typeof types;
+      comment = s.comment ?? "";
+      status = (s.status ?? "") as typeof status;
+      reason = s.reason ?? "";
+      if (units) {
+        const sent = units;
+        units = (s.units ?? []).map((u) => {
+          const n = sent.find((x) => x.id === u.id);
+          return n ? { ...u, progress: n.progress } : u;
+        }) as typeof units;
+      }
+    }
+    if (status && !(reason ?? "").trim())
+      fail("A reason is required for this status", { statusCode: 400 });
+    const unique = TYPES.filter((type) => types.includes(type));
     const keptUnits = (units ?? (stored.units as typeof units) ?? []).filter(
       (u) => unique.includes(u.type),
     );
