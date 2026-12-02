@@ -2348,6 +2348,10 @@ export default function HomeRoute() {
     const counts: Record<string, number> = {};
     for (const building of modeBuildings) {
       const status = buildingStatus(building);
+      // Not started count matches the Not started filter: ACTIVE buildings
+      // are left out.
+      if (status === "Not started" && matchesWork(building, ["active"]))
+        continue;
       counts[status] = (counts[status] ?? 0) + 1;
     }
     return counts;
