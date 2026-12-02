@@ -937,6 +937,16 @@ const ffWorkOf = (building: Building): string => {
 // toggles only its own flag.
 const workOf = (building: Building): string =>
   VIEW_MODE === "Firefighting" ? ffWorkOf(building) : alarmWorkOf(building);
+// Status filter. A building that is Not started and ACTIVE is not listed when
+// filtering by Not started.
+const matchesStatus = (building: Building, filter: string[]): boolean => {
+  if (filter.length === 0) return true;
+  const status = buildingStatus(building);
+  if (!filter.includes(status)) return false;
+  if (status === "Not started" && matchesWork(building, ["active"]))
+    return false;
+  return true;
+};
 // ACTIVE/IDLE filter: Alarm tab uses the alarm flag, Firefighting tab the
 // firefighting flag, Total tab matches either system's flag.
 const matchesWork = (building: Building, filter: string[]): boolean => {
@@ -2149,8 +2159,7 @@ export default function HomeRoute() {
       .filter((building) => (building.geometry?.points.length ?? 0) >= 3)
       .filter(
         (building) =>
-          statusFilter.length === 0 ||
-          statusFilter.includes(buildingStatus(building)),
+          matchesStatus(building, statusFilter),
       )
       .filter((building) => matchesFirefightingFilter(building, ffFilter))
       .filter((building) => matchesWork(building, workFilter))
@@ -2326,8 +2335,7 @@ export default function HomeRoute() {
     () =>
       modeBuildings.filter(
         (building) =>
-          (statusFilter.length === 0 ||
-            statusFilter.includes(buildingStatus(building))) &&
+          matchesStatus(building, statusFilter) &&
           matchesFirefightingFilter(building, ffFilter) &&
           matchesWork(building, workFilter) &&
           `${building.buildingNumber} ${building.name} ${buildingStatus(building)} ${statusLabel(buildingStatus(building))} ${building.statusReason} ${parseFirefighting(building.notes).types.join(" ")} ${parseFirefighting(building.notes).comment} ${hasPanel(building) ? `panel ${panelOf(building)}` : ""} ${alarmWorkOf(building) === "active" ? "alarm ACTIVE شغال" : alarmWorkOf(building) === "idle" ? "alarm IDLE واقف" : ""} ${ffWorkOf(building) === "active" ? "firefighting ACTIVE شغال" : ffWorkOf(building) === "idle" ? "firefighting IDLE واقف" : ""}`
@@ -5332,10 +5340,7 @@ export default function HomeRoute() {
                                 (building) =>
                                   (building.geometry?.points.length ?? 0) >=
                                     3 &&
-                                  (statusFilter.length === 0 ||
-                                    statusFilter.includes(
-                                      buildingStatus(building),
-                                    )) &&
+                                  matchesStatus(building, statusFilter) &&
                                   matchesFirefightingFilter(building, ffFilter) &&
                                   matchesWork(building, workFilter),
                               )
@@ -5440,10 +5445,7 @@ export default function HomeRoute() {
                                   hasPanel(building) &&
                                   (building.geometry?.points.length ?? 0) >=
                                     3 &&
-                                  (statusFilter.length === 0 ||
-                                    statusFilter.includes(
-                                      buildingStatus(building),
-                                    )) &&
+                                  matchesStatus(building, statusFilter) &&
                                   matchesFirefightingFilter(building, ffFilter) &&
                                   matchesWork(building, workFilter),
                               )
