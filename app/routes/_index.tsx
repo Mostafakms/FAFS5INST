@@ -6169,7 +6169,8 @@ export default function HomeRoute() {
                         </div>
                       )}
                       {hasFirefighting(selected) &&
-                        data?.userRole === "Site Manager" && (
+                        (data?.userRole === "Site Manager" ||
+                          data?.userRole === "Supervisor") && (
                           <FirefightingProgressCard
                             building={selected}
                             saving={saveFirefightingMutation.isPending}
