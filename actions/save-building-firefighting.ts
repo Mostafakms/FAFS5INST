@@ -9,7 +9,7 @@ const TYPES = ["Water Spray", "FM-200", "CO2"] as const;
 
 export default defineAction({
   description:
-    "Set which firefighting systems a building has (Water Spray, FM-200, CO2) and a comment with the exact location. Site Manager (full edit) or Supervisor (progress values only). Alarm data is not changed.",
+    "Set which firefighting systems a building has (Water Spray, FM-200, CO2) and a comment with the exact location. Site Manager (full edit) or Supervisor (progress values and Hold status only). Alarm data is not changed.",
   schema: z.object({
     buildingId: z.string().min(1),
     types: z.array(z.enum(TYPES)).max(3),
@@ -89,8 +89,8 @@ export default defineAction({
       stored = {};
     }
     if (!isManager) {
-      // A Supervisor can only change progress values. Systems, description,
-      // status and the units' names and weights stay as stored.
+      // A Supervisor can only change progress values and the Hold status.
+      // Systems, description and the units' names and weights stay as stored.
       const s = stored as {
         types?: any[];
         comment?: string;
@@ -104,8 +104,21 @@ export default defineAction({
         });
       types = s.types as typeof types;
       comment = s.comment ?? "";
-      status = (s.status ?? "") as typeof status;
-      reason = s.reason ?? "";
+      // Status: a Supervisor can set Automatic or Hold. A removed building
+      // stays removed.
+      if (s.status === "Removed from scope") {
+        status = s.status as typeof status;
+        reason = s.reason ?? "";
+      } else {
+        if (status === "Removed from scope")
+          fail("Only the Site Manager can remove firefighting from scope", {
+            statusCode: 403,
+          });
+        if (status === undefined) {
+          status = (s.status ?? "") as typeof status;
+          reason = s.reason ?? "";
+        }
+      }
       if (units) {
         const sent = units;
         units = (s.units ?? []).map((u) => {
