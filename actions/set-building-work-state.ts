@@ -7,7 +7,7 @@ import { getDb, schema } from "../server/db.js";
 
 export default defineAction({
   description:
-    "Mark buildings as ACTIVE (work currently running on site) or IDLE (no work right now), separately per system: alarm work and firefighting work are independent flags. The flag is separate from the progress-based status: a building can be In progress and IDLE. Keeps the panel and firefighting data in notes. Site Manager only.",
+    "Mark buildings as ACTIVE (work currently running on site) or IDLE (no work right now), separately per system: alarm work and firefighting work are independent flags. The flag is separate from the progress-based status: a building can be In progress and IDLE. Keeps the panel and firefighting data in notes. Site Manager (both systems) or Supervisor (firefighting only).",
   schema: z.object({
     items: z
       .array(
@@ -35,8 +35,17 @@ export default defineAction({
         ),
       )
       .limit(1);
-    if (!user || user.role !== "Site Manager")
-      fail("Only the Site Manager can set work flags", { statusCode: 403 });
+    if (!user || (user.role !== "Site Manager" && user.role !== "Supervisor"))
+      fail("Only the Site Manager or a Supervisor can set work flags", {
+        statusCode: 403,
+      });
+    if (
+      user.role !== "Site Manager" &&
+      items.some((item) => item.system !== "firefighting")
+    )
+      fail("A Supervisor can only set the firefighting work flag", {
+        statusCode: 403,
+      });
     const updated: string[] = [];
     const skipped: string[] = [];
     for (const item of items) {
