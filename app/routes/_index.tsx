@@ -917,8 +917,12 @@ const hasPanel = (building: Building) => panelOf(building) !== "";
 // missing flag means IDLE.
 const parseWork = (value: unknown): string =>
   value === "active" ? "active" : "idle";
+// A system whose status is Not started cannot be ACTIVE: it counts as IDLE
+// until work starts (progress above 0 or a manual In progress status). The
+// stored flag is kept as is.
 const alarmWorkOf = (building: Building): string => {
   if (!building.notes) return "idle";
+  if (alarmStatusOf(building) === "Not started") return "idle";
   try {
     return parseWork(JSON.parse(building.notes)?.work);
   } catch {
@@ -927,12 +931,18 @@ const alarmWorkOf = (building: Building): string => {
 };
 const ffWorkOf = (building: Building): string => {
   if (!building.notes) return "idle";
+  if (firefightingStatusOf(ffOf(building)) === "Not started") return "idle";
   try {
     return parseWork(JSON.parse(building.notes)?.firefighting?.work);
   } catch {
     return "idle";
   }
 };
+// Whether the selected mode's system can be marked ACTIVE (not while Not started).
+const canMarkWork = (building: Building): boolean =>
+  VIEW_MODE === "Firefighting"
+    ? firefightingStatusOf(ffOf(building)) !== "Not started"
+    : alarmStatusOf(building) !== "Not started";
 // Work flag of the selected mode: each tab (Alarm, Firefighting) shows and
 // toggles only its own flag.
 const workOf = (building: Building): string =>
@@ -6125,7 +6135,8 @@ export default function HomeRoute() {
                               Alarm
                             </div>
                             {data?.userRole === "Site Manager" &&
-                              !isAlarmRemoved(selected) && (
+                              !isAlarmRemoved(selected) &&
+                              alarmStatusOf(selected) !== "Not started" && (
                                 <SystemWorkToggle
                                   label="Alarm"
                                   work={alarmWorkOf(selected)}
@@ -6501,7 +6512,7 @@ function BuildingTable({
                   Assign on map
                 </button>
               )}
-              {onToggleWork && (
+              {onToggleWork && canMarkWork(building) && (
                 <button
                   type="button"
                   aria-label={`${workOf(building) === "active" ? "Mark IDLE" : "Mark ACTIVE"} ${splitBuildingName(building.name).title}`}
@@ -6646,7 +6657,7 @@ function BuildingTable({
                 </td>
                 <td className="px-4 py-3.5">
                   <div className="flex items-center gap-2">
-                    {onToggleWork && (
+                    {onToggleWork && canMarkWork(building) && (
                       <button
                         type="button"
                         aria-label={`${workOf(building) === "active" ? "Mark IDLE" : "Mark ACTIVE"} ${splitBuildingName(building.name).title}`}
@@ -7683,7 +7694,7 @@ function FirefightingSection({
         <div className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">
           Firefighting
         </div>
-        {onToggleWork && (
+        {onToggleWork && firefightingStatusOf(current) !== "Not started" && (
           <SystemWorkToggle
             label="Firefighting"
             work={ffWorkOf(building)}
