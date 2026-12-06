@@ -9,6 +9,7 @@ import {
   IconActivity,
   IconAlertCircle,
   IconArrowDownRight,
+  IconArrowLeft,
   IconArrowUpRight,
   IconBuildingFactory2,
   IconBuilding,
@@ -521,6 +522,7 @@ const AR_TEXT: Record<string, string> = {
   "Close details": "إغلاق التفاصيل",
   "Locate building": "تحديد موقع المبنى",
   "Edit progress": "تعديل التقدم",
+  Back: "رجوع",
   "This building is not placed on the map yet.":
     "لم يتم تحديد هذا المبنى على الخريطة بعد.",
   "Activity progress percentage": "نسبة تقدم النشاط",
@@ -2062,6 +2064,7 @@ export default function HomeRoute() {
           selected: null,
           map: "",
           filter: [],
+          tr: null,
         },
         "",
       );
@@ -2079,10 +2082,18 @@ export default function HomeRoute() {
         selected: selectedId,
         map: selectedMapBuildingId,
         filter: statusFilter,
+        tr: transmittalBuildingId,
       },
       "",
     );
-  }, [view, mode, selectedId, selectedMapBuildingId, statusFilter]);
+  }, [
+    view,
+    mode,
+    selectedId,
+    selectedMapBuildingId,
+    statusFilter,
+    transmittalBuildingId,
+  ]);
   useEffect(() => {
     const onPop = (event: PopStateEvent) => {
       const s = event.state;
@@ -2097,6 +2108,7 @@ export default function HomeRoute() {
       );
       setSelectedMapBuildingId(s.map ?? "");
       setStatusFilter(Array.isArray(s.filter) ? s.filter : []);
+      setTransmittalBuildingId(s.tr ?? null);
     };
     window.addEventListener("popstate", onPop);
     return () => window.removeEventListener("popstate", onPop);
@@ -5715,24 +5727,6 @@ export default function HomeRoute() {
                                 }}
                               >
                                 {label.name}
-                                {transmittalsForBuilding(label.id).length >
-                                  0 && (
-                                  <span
-                                    data-map-tr-chip=""
-                                    className="mt-[2px] flex justify-center"
-                                    style={{ textShadow: "none" }}
-                                  >
-                                    <TransmittalChip
-                                      className=""
-                                      count={
-                                        transmittalsForBuilding(label.id).length
-                                      }
-                                      onOpen={() =>
-                                        setTransmittalBuildingId(label.id)
-                                      }
-                                    />
-                                  </span>
-                                )}
                               </div>
                             ))}
                             {mapDrawing && draftPolygon.length > 0 && (
@@ -6245,41 +6239,36 @@ export default function HomeRoute() {
               )}
 
               {transmittalBuilding && (
-                <div
-                  className="fixed inset-0 z-[60] flex items-end justify-center bg-[#081722]/45 p-0 backdrop-blur-[2px] sm:items-center sm:p-5"
-                  onMouseDown={(event) => {
-                    if (event.target === event.currentTarget)
-                      setTransmittalBuildingId(null);
-                  }}
-                >
-                  <div
-                    role="dialog"
-                    aria-modal="true"
-                    aria-labelledby="transmittal-window-heading"
-                    className="max-h-[92vh] w-full max-w-xl overflow-y-auto rounded-t-2xl bg-white shadow-2xl sm:rounded-2xl"
-                  >
-                    <div className="sticky top-0 z-10 flex items-start justify-between gap-3 border-b border-slate-100 bg-white px-5 py-4">
-                      <h2
-                        id="transmittal-window-heading"
-                        className="text-base font-bold tracking-tight text-[#152c3d]"
-                      >
-                        {displayBuildingLine(
-                          transmittalBuilding.buildingNumber,
-                          transmittalBuilding.name,
-                        )}
-                      </h2>
+                <div className="fixed inset-0 z-[60] overflow-y-auto bg-[#f2f5f7]">
+                  <div className="sticky top-0 z-10 border-b border-slate-200 bg-white">
+                    <div className="mx-auto flex max-w-5xl items-center gap-3 px-4 py-3 md:px-6">
                       <button
                         type="button"
-                        onClick={() => setTransmittalBuildingId(null)}
-                        className="rounded-lg p-2 text-slate-400 hover:bg-slate-100"
-                        aria-label="Close transmittals"
+                        onClick={() => window.history.back()}
+                        className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-[11px] font-semibold text-slate-600 hover:border-slate-400"
                       >
-                        ×
+                        <IconArrowLeft size={13} />
+                        Back
                       </button>
+                      <div className="min-w-0">
+                        <div className="text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400">
+                          Transmittals
+                        </div>
+                        <h1 className="truncate text-base font-bold tracking-tight text-[#152c3d]">
+                          {displayBuildingLine(
+                            transmittalBuilding.buildingNumber,
+                            transmittalBuilding.name,
+                          )}
+                        </h1>
+                      </div>
                     </div>
-                    <TransmittalWindowBody
-                      items={transmittalsForBuilding(transmittalBuilding.id)}
-                    />
+                  </div>
+                  <div className="mx-auto max-w-5xl px-4 py-5 md:px-6">
+                    <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+                      <TransmittalWindowBody
+                        items={transmittalsForBuilding(transmittalBuilding.id)}
+                      />
+                    </section>
                   </div>
                 </div>
               )}
