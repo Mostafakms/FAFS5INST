@@ -16,7 +16,9 @@ import {
   IconChevronRight,
   IconClock,
   IconDownload,
+  IconExternalLink,
   IconFilter,
+  IconFolderOpen,
   IconPlus,
   IconPencil,
   IconTrash,
@@ -34,6 +36,15 @@ import {
 } from "@tabler/icons-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
+
+import {
+  TRANSMITTALS,
+  TRANSMITTAL_CATEGORIES,
+  TRANSMITTAL_CATEGORY_STYLES,
+  formatTransmittalDate,
+  transmittalStatusTone,
+  type TransmittalCategory,
+} from "../lib/transmittals";
 
 export function meta() {
   return [
@@ -138,6 +149,7 @@ const navItems = [
   { label: "Buildings", icon: IconBuilding },
   { label: "Activities", icon: IconActivity },
   { label: "Reports", icon: IconDownload },
+  { label: "Transmittals", icon: IconFolderOpen },
   { label: "Progress history", icon: IconClock },
 ];
 
@@ -267,6 +279,16 @@ const AR_TEXT: Record<string, string> = {
   Activities: "الأنشطة",
   Reports: "التقارير",
   "Progress history": "سجل التقدم",
+  Transmittals: "الترانسميتال",
+  Transmittal: "ترانسميتال",
+  "Transmittal register": "سجل الترانسميتال",
+  Category: "التصنيف",
+  Issued: "تاريخ الإصدار",
+  "Open in Drive": "فتح على درايف",
+  "Fighting": "الإطفاء",
+  "General": "عام",
+  "No transmittals in this category yet.":
+    "لا يوجد ترانسميتال في هذا التصنيف بعد.",
   "Checking project setup…": "جارٍ التحقق من إعداد المشروع…",
   "Checking sign-in…": "جارٍ التحقق من تسجيل الدخول…",
   "Loading project records…": "جارٍ تحميل سجلات المشروع…",
@@ -1136,6 +1158,14 @@ const polygonColors: Record<string, { fill: string; stroke: string }> = {
 const polygonPoints = (points: MapPoint[]) =>
   points.map(({ x, y }) => `${x},${y}`).join(" ");
 
+function transmittalChipClass(active: boolean) {
+  return `inline-flex h-8 items-center gap-1 rounded-full border px-3 text-[11px] font-semibold ${
+    active
+      ? "border-[#142b3c] bg-[#142b3c] text-white"
+      : "border-slate-200 bg-white text-slate-600 hover:border-slate-400"
+  }`;
+}
+
 export default function HomeRoute() {
   const [view, setView] = useState("Dashboard");
   const [selected, setSelected] = useState<Building | null>(null);
@@ -1144,6 +1174,9 @@ export default function HomeRoute() {
   const [ffFilter, setFfFilter] = useState<string[]>([]);
   const [workFilter, setWorkFilter] = useState<string[]>([]);
   const [mode, setModeState] = useState<ViewMode>("Total");
+  const [transmittalCategory, setTransmittalCategory] = useState<
+    TransmittalCategory[]
+  >([]);
   VIEW_MODE = mode;
   const dashTab = mode;
   const setMode = (next: ViewMode) => {
@@ -2344,6 +2377,21 @@ export default function HomeRoute() {
       ),
     [modeBuildings, mode, search, statusFilter, ffFilter, workFilter],
   );
+  const transmittalCounts = useMemo(() => {
+    const counts: Record<string, number> = { all: TRANSMITTALS.length };
+    for (const { key } of TRANSMITTAL_CATEGORIES) counts[key] = 0;
+    for (const item of TRANSMITTALS) counts[item.category] += 1;
+    return counts;
+  }, []);
+  const visibleTransmittals = useMemo(
+    () =>
+      transmittalCategory.length === 0
+        ? TRANSMITTALS
+        : TRANSMITTALS.filter((item) =>
+            transmittalCategory.includes(item.category),
+          ),
+    [transmittalCategory],
+  );
   const modeStatusCounts = useMemo(() => {
     const counts: Record<string, number> = {};
     for (const building of modeBuildings) {
@@ -3209,7 +3257,7 @@ export default function HomeRoute() {
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              {view !== "Settings" && (
+              {view !== "Settings" && view !== "Transmittals" && (
                 <ModeSwitch value={mode} onChange={setMode} />
               )}
               <button
@@ -4332,6 +4380,143 @@ export default function HomeRoute() {
                     </>
                   )}
                 </>
+              )}
+
+              {view === "Transmittals" && (
+                <section className="rounded-xl border border-slate-200 bg-white shadow-sm">
+                  <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 p-5">
+                    <h2 className="text-sm font-bold text-[#1c3041]">
+                      Transmittal register{" "}
+                      <span className="ms-2 text-xs font-medium text-slate-400">
+                        {TRANSMITTALS.length}
+                      </span>
+                    </h2>
+                    <div
+                      role="group"
+                      aria-label="Filter by category"
+                      className="flex flex-wrap gap-1.5"
+                    >
+                      <button
+                        type="button"
+                        aria-pressed={transmittalCategory.length === 0}
+                        onClick={() => setTransmittalCategory([])}
+                        className={transmittalChipClass(
+                          transmittalCategory.length === 0,
+                        )}
+                      >
+                        All{" "}
+                        <span
+                          className={
+                            transmittalCategory.length === 0
+                              ? "opacity-70"
+                              : "text-slate-400"
+                          }
+                        >
+                          {transmittalCounts.all}
+                        </span>
+                      </button>
+                      {TRANSMITTAL_CATEGORIES.map(({ key, label }) => {
+                        const active = transmittalCategory.includes(key);
+                        return (
+                          <button
+                            key={key}
+                            type="button"
+                            aria-pressed={active}
+                            onClick={() =>
+                              setTransmittalCategory((current) =>
+                                current.includes(key)
+                                  ? current.filter((item) => item !== key)
+                                  : [...current, key],
+                              )
+                            }
+                            className={transmittalChipClass(active)}
+                          >
+                            {label}{" "}
+                            <span
+                              className={active ? "opacity-70" : "text-slate-400"}
+                            >
+                              {transmittalCounts[key] ?? 0}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                  <div className="hidden grid-cols-[92px_1fr_118px_104px_240px_128px] items-center gap-4 border-b border-slate-100 bg-slate-50/70 px-5 py-2.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-500 md:grid">
+                    <div>Transmittal</div>
+                    <div>Title</div>
+                    <div>Category</div>
+                    <div>Issued</div>
+                    <div>Status</div>
+                    <div className="text-right">Document</div>
+                  </div>
+                  <div className="divide-y divide-slate-100">
+                    {visibleTransmittals.length === 0 && (
+                      <p className="px-5 py-10 text-center text-xs text-slate-500">
+                        No transmittals in this category yet.
+                      </p>
+                    )}
+                    {visibleTransmittals.map((item) => {
+                      const style = TRANSMITTAL_CATEGORY_STYLES[item.category];
+                      return (
+                        <a
+                          key={item.tr}
+                          href={item.driveUrl || undefined}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="group block px-4 py-3.5 transition-colors hover:bg-slate-50 md:grid md:grid-cols-[92px_1fr_118px_104px_240px_128px] md:items-center md:gap-4 md:px-5"
+                        >
+                          <div className="flex items-center justify-between gap-3 md:block">
+                            <span className="text-[12px] font-bold tabular-nums text-[#142636]">
+                              {item.tr}
+                            </span>
+                            <span
+                              className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[10px] font-semibold md:hidden ${style.chip}`}
+                            >
+                              <span
+                                className={`h-1.5 w-1.5 rounded-full ${style.dot}`}
+                              />
+                              {TRANSMITTAL_CATEGORIES.find(
+                                (category) => category.key === item.category,
+                              )?.label ?? item.category}
+                            </span>
+                          </div>
+                          <div className="mt-1 truncate text-[13px] text-slate-700 md:mt-0">
+                            {item.title}
+                          </div>
+                          <div className="hidden md:block">
+                            <span
+                              className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[10px] font-semibold ${style.chip}`}
+                            >
+                              <span
+                                className={`h-1.5 w-1.5 rounded-full ${style.dot}`}
+                              />
+                              {TRANSMITTAL_CATEGORIES.find(
+                                (category) => category.key === item.category,
+                              )?.label ?? item.category}
+                            </span>
+                          </div>
+                          <div className="mt-2 text-[11px] text-slate-500 md:mt-0">
+                            {formatTransmittalDate(item.issueDate)}
+                          </div>
+                          <div
+                            title={item.status}
+                            className={`mt-1 truncate text-[11px] font-medium md:mt-0 ${transmittalStatusTone(item.status)}`}
+                          >
+                            {item.status ?? ""}
+                          </div>
+                          <div className="mt-2 flex items-center gap-1.5 text-[11px] font-semibold text-[#142b3c] md:mt-0 md:justify-end md:text-slate-400 md:group-hover:text-[#142b3c]">
+                            Open in Drive
+                            <IconExternalLink size={13} />
+                          </div>
+                        </a>
+                      );
+                    })}
+                  </div>
+                  <div className="border-t border-slate-100 px-4 py-3 text-[11px] text-slate-500 md:px-5">
+                    Click a row to open the transmittal folder in Google Drive.
+                  </div>
+                </section>
               )}
 
               {view === "Buildings" && (
