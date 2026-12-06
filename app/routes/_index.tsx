@@ -5490,11 +5490,12 @@ export default function HomeRoute() {
                                 .length > 0 && (
                                 <button
                                   type="button"
-                                  onClick={() =>
+                                  onClick={() => {
+                                    if (mapFullscreen) toggleMapFullscreen(false);
                                     setTransmittalBuildingId(
                                       selectedMapBuilding.id,
-                                    )
-                                  }
+                                    );
+                                  }}
                                   className="whitespace-nowrap rounded-md border border-[#142b3c] bg-white px-3 py-2 text-[11px] font-semibold text-[#142b3c] hover:bg-[#142b3c] hover:text-white"
                                 >
                                   Transmittals{" "}
