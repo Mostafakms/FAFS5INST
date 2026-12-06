@@ -41,10 +41,15 @@ import {
   TRANSMITTALS,
   TRANSMITTAL_CATEGORIES,
   TRANSMITTAL_CATEGORY_STYLES,
+  transmittalsForBuilding,
   formatTransmittalDate,
   transmittalStatusTone,
   type TransmittalCategory,
 } from "../lib/transmittals";
+import {
+  TransmittalChip,
+  TransmittalWindowBody,
+} from "../components/transmittal-window";
 
 export function meta() {
   return [
@@ -1169,6 +1174,9 @@ function transmittalChipClass(active: boolean) {
 export default function HomeRoute() {
   const [view, setView] = useState("Dashboard");
   const [selected, setSelected] = useState<Building | null>(null);
+  const [transmittalBuildingId, setTransmittalBuildingId] = useState<
+    string | null
+  >(null);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<string[]>([]);
   const [ffFilter, setFfFilter] = useState<string[]>([]);
@@ -2119,6 +2127,9 @@ export default function HomeRoute() {
   }, [bootstrapStatus, session.status]);
   const selectedMapBuilding =
     data?.buildings.find((building) => building.id === selectedMapBuildingId) ??
+    null;
+  const transmittalBuilding =
+    data?.buildings.find((building) => building.id === transmittalBuildingId) ??
     null;
   useEffect(() => {
     if (!locateRequest.n || view !== "Site map") return;
@@ -3975,6 +3986,7 @@ export default function HomeRoute() {
                         <BuildingTable
                           buildings={filtered.slice(0, 6)}
                           onOpen={openBuilding}
+                          onOpenTransmittals={(building) => setTransmittalBuildingId(building.id)}
                           onToggleWork={
                             dashboard.data?.userRole === "Site Manager"
                               ? toggleBuildingWork
@@ -4364,6 +4376,7 @@ export default function HomeRoute() {
                         <BuildingTable
                           buildings={filtered.slice(0, 6)}
                           onOpen={openBuilding}
+                          onOpenTransmittals={(building) => setTransmittalBuildingId(building.id)}
                           onToggleWork={
                             dashboard.data?.userRole === "Site Manager"
                               ? toggleBuildingWork
@@ -4582,6 +4595,7 @@ export default function HomeRoute() {
                   <BuildingTable
                     buildings={filtered}
                     onOpen={openBuilding}
+                    onOpenTransmittals={(building) => setTransmittalBuildingId(building.id)}
                     onToggleWork={
                       dashboard.data?.userRole === "Site Manager"
                         ? toggleBuildingWork
@@ -5460,6 +5474,25 @@ export default function HomeRoute() {
                               >
                                 Edit progress
                               </button>
+                              {transmittalsForBuilding(selectedMapBuilding.id)
+                                .length > 0 && (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setTransmittalBuildingId(
+                                      selectedMapBuilding.id,
+                                    )
+                                  }
+                                  className="whitespace-nowrap rounded-md border border-[#142b3c] bg-white px-3 py-2 text-[11px] font-semibold text-[#142b3c] hover:bg-[#142b3c] hover:text-white"
+                                >
+                                  Transmittals{" "}
+                                  {
+                                    transmittalsForBuilding(
+                                      selectedMapBuilding.id,
+                                    ).length
+                                  }
+                                </button>
+                              )}
                             </div>
                             <div className="mt-3 grid gap-x-4 gap-y-2 sm:grid-cols-2">
                               {activitiesFor(selectedMapBuilding).map(
@@ -5682,6 +5715,24 @@ export default function HomeRoute() {
                                 }}
                               >
                                 {label.name}
+                                {transmittalsForBuilding(label.id).length >
+                                  0 && (
+                                  <span
+                                    data-map-tr-chip=""
+                                    className="mt-[2px] flex justify-center"
+                                    style={{ textShadow: "none" }}
+                                  >
+                                    <TransmittalChip
+                                      className=""
+                                      count={
+                                        transmittalsForBuilding(label.id).length
+                                      }
+                                      onOpen={() =>
+                                        setTransmittalBuildingId(label.id)
+                                      }
+                                    />
+                                  </span>
+                                )}
                               </div>
                             ))}
                             {mapDrawing && draftPolygon.length > 0 && (
@@ -6193,6 +6244,46 @@ export default function HomeRoute() {
                 </div>
               )}
 
+              {transmittalBuilding && (
+                <div
+                  className="fixed inset-0 z-[60] flex items-end justify-center bg-[#081722]/45 p-0 backdrop-blur-[2px] sm:items-center sm:p-5"
+                  onMouseDown={(event) => {
+                    if (event.target === event.currentTarget)
+                      setTransmittalBuildingId(null);
+                  }}
+                >
+                  <div
+                    role="dialog"
+                    aria-modal="true"
+                    aria-labelledby="transmittal-window-heading"
+                    className="max-h-[92vh] w-full max-w-xl overflow-y-auto rounded-t-2xl bg-white shadow-2xl sm:rounded-2xl"
+                  >
+                    <div className="sticky top-0 z-10 flex items-start justify-between gap-3 border-b border-slate-100 bg-white px-5 py-4">
+                      <h2
+                        id="transmittal-window-heading"
+                        className="text-base font-bold tracking-tight text-[#152c3d]"
+                      >
+                        {displayBuildingLine(
+                          transmittalBuilding.buildingNumber,
+                          transmittalBuilding.name,
+                        )}
+                      </h2>
+                      <button
+                        type="button"
+                        onClick={() => setTransmittalBuildingId(null)}
+                        className="rounded-lg p-2 text-slate-400 hover:bg-slate-100"
+                        aria-label="Close transmittals"
+                      >
+                        ×
+                      </button>
+                    </div>
+                    <TransmittalWindowBody
+                      items={transmittalsForBuilding(transmittalBuilding.id)}
+                    />
+                  </div>
+                </div>
+              )}
+
               {selected && (
                 <div
                   className="fixed inset-0 z-50 flex items-end justify-center bg-[#081722]/45 p-0 backdrop-blur-[2px] sm:items-center sm:p-5"
@@ -6550,6 +6641,7 @@ function ProgressBar({ value }: { value: number }) {
 function BuildingTable({
   buildings,
   onOpen,
+  onOpenTransmittals,
   onAssignOnMap,
   onLocate,
   onEdit,
@@ -6559,6 +6651,7 @@ function BuildingTable({
   buildings: Building[];
   onLocate?: (building: Building) => void;
   onOpen: (building: Building) => void;
+  onOpenTransmittals?: (building: Building) => void;
   onAssignOnMap?: (building: Building) => void;
   onEdit?: (building: Building) => void;
   onDelete?: (building: Building) => void;
@@ -6642,6 +6735,10 @@ function BuildingTable({
                     {splitBuildingName(building.name).title}
                   </span>
                   <PanelBadge building={building} /><WorkBadge building={building} />
+                  <TransmittalChip
+                    count={transmittalsForBuilding(building.id).length}
+                    onOpen={() => onOpenTransmittals?.(building)}
+                  />
                 </div>
                 <div className="mt-1 text-[10px] text-slate-400">
                   {`Updated ${mostRecentUpdate(building)}`}
@@ -6776,6 +6873,10 @@ function BuildingTable({
                           {splitBuildingName(building.name).title}
                         </span>
                         <PanelBadge building={building} /><WorkBadge building={building} />
+                  <TransmittalChip
+                    count={transmittalsForBuilding(building.id).length}
+                    onOpen={() => onOpenTransmittals?.(building)}
+                  />
                       </div>
                       <div className="mt-1 text-[10px] text-slate-400">
                         {`Updated ${mostRecentUpdate(building)}`}
