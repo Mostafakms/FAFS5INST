@@ -4481,7 +4481,10 @@ export default function HomeRoute() {
                               )?.label ?? item.category}
                             </span>
                           </div>
-                          <div className="mt-1 truncate text-[13px] text-slate-700 md:mt-0">
+                          <div
+                            title={item.title}
+                            className="mt-1 text-[13px] text-slate-700 md:mt-0"
+                          >
                             {item.title}
                           </div>
                           <div className="hidden md:block">
