@@ -6600,6 +6600,15 @@ export default function HomeRoute() {
               )}
             </>
           )}
+
+          <footer className="mt-8 border-t border-slate-200/70 pt-4 pb-[calc(1.25rem+env(safe-area-inset-bottom))] text-[11px] text-slate-400">
+            <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+              <span>APRC · FAFS progress monitoring</span>
+              <span dir="ltr" className="text-slate-400">
+                Designed by eng. Mostafa Nasser
+              </span>
+            </div>
+          </footer>
         </div>
       </main>
     </div>
