@@ -224,6 +224,30 @@ function displayBuildingNumber(buildingNumber: string, name: string) {
   return code;
 }
 
+/**
+ * Leave the browser's full screen, Safari and iOS included, and wait for it.
+ * The transmittals page is rendered outside the map shell, so it stays hidden
+ * while the shell is the full-screen element.
+ */
+async function exitBrowserFullscreen() {
+  const doc = document as Document & {
+    webkitFullscreenElement?: Element | null;
+    webkitExitFullscreen?: () => Promise<void> | void;
+    mozCancelFullScreen?: () => Promise<void> | void;
+    msExitFullscreen?: () => Promise<void> | void;
+  };
+  const active = doc.fullscreenElement ?? doc.webkitFullscreenElement ?? null;
+  if (!active) return;
+  try {
+    if (doc.exitFullscreen) await doc.exitFullscreen();
+    else if (doc.webkitExitFullscreen) await doc.webkitExitFullscreen();
+    else if (doc.mozCancelFullScreen) await doc.mozCancelFullScreen();
+    else if (doc.msExitFullscreen) await doc.msExitFullscreen();
+  } catch {
+    // Fall through: the page layer still renders over the map.
+  }
+}
+
 function displayBuildingLine(buildingNumber: string, name: string) {
   const { title } = splitBuildingName(name);
   const number = displayBuildingNumber(buildingNumber, name);
@@ -5490,8 +5514,11 @@ export default function HomeRoute() {
                                 .length > 0 && (
                                 <button
                                   type="button"
-                                  onClick={() => {
-                                    if (mapFullscreen) toggleMapFullscreen(false);
+                                  onClick={async () => {
+                                    if (mapFullscreen) {
+                                      toggleMapFullscreen(false);
+                                      await exitBrowserFullscreen();
+                                    }
                                     setTransmittalBuildingId(
                                       selectedMapBuilding.id,
                                     );
@@ -6240,7 +6267,7 @@ export default function HomeRoute() {
               )}
 
               {transmittalBuilding && (
-                <div className="fixed inset-0 z-[60] overflow-y-auto bg-[#f2f5f7]">
+                <div className="fixed inset-0 z-[80] overflow-y-auto bg-[#f2f5f7]">
                   <div className="sticky top-0 z-10 border-b border-slate-200 bg-white">
                     <div className="mx-auto flex max-w-5xl items-center gap-3 px-4 py-3 md:px-6">
                       <button
