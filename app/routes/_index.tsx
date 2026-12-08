@@ -1211,6 +1211,7 @@ export default function HomeRoute() {
   const [transmittalCategory, setTransmittalCategory] = useState<
     TransmittalCategory[]
   >([]);
+  const [transmittalStatus, setTransmittalStatus] = useState<string[]>([]);
   VIEW_MODE = mode;
   const dashTab = mode;
   const setMode = (next: ViewMode) => {
@@ -2437,7 +2438,61 @@ export default function HomeRoute() {
         : TRANSMITTALS.filter((item) =>
             transmittalCategory.includes(item.category),
           ),
-    [transmittalCategory],
+    [transmittalCategory],  const transmittalStatusKey = (status: string | undefined) => {
+    const first = (status || "").split(";")[0].trim().toUpperCase();
+    if (!first) return "No status";
+    if (first === "APPROVED") return "Approved";
+    if (first === "APPROVED WITH COMMENT") return "Approved with comment";
+    if (first === "PENDING APPROVAL") return "Pending approval";
+    if (first === "HOLD") return "Hold";
+    return first.charAt(0) + first.slice(1).toLowerCase();
+  };
+  const transmittalStatusOptions = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const item of TRANSMITTALS) {
+      const key = transmittalStatusKey(item.status);
+      counts.set(key, (counts.get(key) || 0) + 1);
+    }
+    return [...counts.entries()]
+      .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+      .map(([key]) => key);
+  }, []);
+  const transmittalsByStatus = useMemo(() => {
+    if (transmittalStatus.length === 0) return TRANSMITTALS;
+    return TRANSMITTALS.filter((item) =>
+      transmittalStatus.includes(transmittalStatusKey(item.status)),
+    );
+  }, [transmittalStatus]);
+  const transmittalsByCategory = useMemo(() => {
+    if (transmittalCategory.length === 0) return TRANSMITTALS;
+    return TRANSMITTALS.filter((item) =>
+      transmittalCategory.includes(item.category),
+    );
+  }, [transmittalCategory]);
+  const transmittalCounts = useMemo(() => {
+    const counts: Record<string, number> = { all: transmittalsByStatus.length };
+    for (const { key } of TRANSMITTAL_CATEGORIES) counts[key] = 0;
+    for (const item of transmittalsByStatus) counts[item.category] += 1;
+    return counts;
+  }, [transmittalsByStatus]);
+  const transmittalStatusCounts = useMemo(() => {
+    const counts: Record<string, number> = {
+      all: transmittalsByCategory.length,
+    };
+    for (const item of transmittalsByCategory) {
+      const key = transmittalStatusKey(item.status);
+      counts[key] = (counts[key] || 0) + 1;
+    }
+    return counts;
+  }, [transmittalsByCategory]);
+  const visibleTransmittals = useMemo(
+    () =>
+      transmittalsByStatus.filter(
+        (item) =>
+          transmittalCategory.length === 0 ||
+          transmittalCategory.includes(item.category),
+      ),
+    [transmittalsByStatus, transmittalCategory],
   );
   const modeStatusCounts = useMemo(() => {
     const counts: Record<string, number> = {};
@@ -4437,7 +4492,7 @@ export default function HomeRoute() {
                     <h2 className="text-sm font-bold text-[#1c3041]">
                       Transmittal register{" "}
                       <span className="ms-2 text-xs font-medium text-slate-400">
-                        {TRANSMITTALS.length}
+                        {visibleTransmittals.length}
                       </span>
                     </h2>
                     <div
@@ -4490,6 +4545,54 @@ export default function HomeRoute() {
                         );
                       })}
                     </div>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-1.5 border-b border-slate-100 px-5 py-3">
+                    <span className="me-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-400">
+                      Status
+                    </span>
+                    <button
+                      type="button"
+                      aria-pressed={transmittalStatus.length === 0}
+                      onClick={() => setTransmittalStatus([])}
+                      className={transmittalChipClass(
+                        transmittalStatus.length === 0,
+                      )}
+                    >
+                      All{" "}
+                      <span
+                        className={
+                          transmittalStatus.length === 0 && "opacity-70" ||
+                          "text-slate-400"
+                        }
+                      >
+                        {transmittalStatusCounts.all}
+                      </span>
+                    </button>
+                    {transmittalStatusOptions.map((key) => {
+                      const active = transmittalStatus.includes(key);
+                      return (
+                        <button
+                          key={key}
+                          type="button"
+                          aria-pressed={active}
+                          onClick={() => {
+                            setTransmittalStatus((current) => {
+                              if (current.includes(key))
+                                return current.filter((item) => item !== key);
+                              return [...current, key];
+                            });
+                          }}
+                          className={transmittalChipClass(active)}
+                        >
+                          {key}{" "}
+                          <span
+                            className={active && "opacity-70" || "text-slate-400"}
+                          >
+                            {transmittalStatusCounts[key] || 0}
+                          </span>
+                        </button>
+                      );
+                    })}
                   </div>
                   <div className="hidden grid-cols-[92px_1fr_118px_104px_240px_128px] items-center gap-4 border-b border-slate-100 bg-slate-50/70 px-5 py-2.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-500 md:grid">
                     <div>Transmittal</div>
