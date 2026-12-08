@@ -4,6 +4,7 @@ import { eq } from "drizzle-orm";
 import { z } from "zod";
 
 import { getDb, schema } from "../server/db.js";
+import { recordChange } from "../server/change-log.js";
 
 export default defineAction({
   description:
@@ -55,6 +56,14 @@ export default defineAction({
         role: schema.projectUsers.role,
         active: schema.projectUsers.active,
       });
+    await recordChange({
+      actorEmail: managerEmail,
+      category: "user",
+      action: "account created",
+      target: username.toLowerCase(),
+      summary: `Account ${username.toLowerCase()} created as ${role}`,
+      detail: { username: username.toLowerCase(), role },
+    });
     return { user };
   },
 });
