@@ -4,6 +4,7 @@ import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 
 import { getDb, schema } from "../server/db.js";
+import { recordChange } from "../server/change-log.js";
 
 export default defineAction({
   description: "Deactivate a project user account.",
@@ -41,6 +42,14 @@ export default defineAction({
       await tx.update(schema.projectUsers)
         .set({ active: false })
         .where(eq(schema.projectUsers.email, target.email));
+      await recordChange({
+        actorEmail: email,
+        category: "user",
+        action: "account deactivated",
+        target: username.toLowerCase(),
+        summary: `Account ${username.toLowerCase()} deactivated`,
+        detail: { username: username.toLowerCase(), role: target.role },
+      });
       return { ok: true, username: username.toLowerCase(), active: false };
     });
   },
