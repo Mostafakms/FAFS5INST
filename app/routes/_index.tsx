@@ -2425,20 +2425,7 @@ export default function HomeRoute() {
       ),
     [modeBuildings, mode, search, statusFilter, ffFilter, workFilter],
   );
-  const transmittalCounts = useMemo(() => {
-    const counts: Record<string, number> = { all: TRANSMITTALS.length };
-    for (const { key } of TRANSMITTAL_CATEGORIES) counts[key] = 0;
-    for (const item of TRANSMITTALS) counts[item.category] += 1;
-    return counts;
-  }, []);
-  const visibleTransmittals = useMemo(
-    () =>
-      transmittalCategory.length === 0
-        ? TRANSMITTALS
-        : TRANSMITTALS.filter((item) =>
-            transmittalCategory.includes(item.category),
-          ),
-    [transmittalCategory],  const transmittalStatusKey = (status: string | undefined) => {
+  const transmittalStatusKey = (status: string | undefined) => {
     const first = (status || "").split(";")[0].trim().toUpperCase();
     if (!first) return "No status";
     if (first === "APPROVED") return "Approved";
@@ -4547,6 +4534,58 @@ export default function HomeRoute() {
                     </div>
                   </div>
                   <div className="flex flex-wrap items-center gap-1.5 border-b border-slate-100 px-5 py-3">
+                    <span className="me-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-400">
+                      Status
+                    </span>
+                    <button
+                      type="button"
+                      aria-pressed={transmittalStatus.length === 0}
+                      onClick={() => setTransmittalStatus([])}
+                      className={transmittalChipClass(
+                        transmittalStatus.length === 0,
+                      )}
+                    >
+                      All{" "}
+                      <span
+                        className={
+                          transmittalStatus.length === 0 && "opacity-70" ||
+                          "text-slate-400"
+                        }
+                      >
+                        {transmittalStatusCounts.all}
+                      </span>
+                    </button>
+                    {transmittalStatusOptions.map((key) => {
+                      const active = transmittalStatus.includes(key);
+                      return (
+                        <button
+                          key={key}
+                          type="button"
+                          aria-pressed={active}
+                          onClick={() => {
+                            setTransmittalStatus((current) => {
+                              if (current.includes(key))
+                                return current.filter((item) => item !== key);
+                              return [...current, key];
+                            });
+                          }}
+                          className={transmittalChipClass(active)}
+                        >
+                          {key}{" "}
+                          <span
+                            className={active && "opacity-70" || "text-slate-400"}
+                          >
+                            {transmittalStatusCounts[key] || 0}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <div
+                    role="group"
+                    aria-label="Filter by status"
+                    className="flex flex-wrap items-center gap-1.5 border-b border-slate-100 px-5 py-3"
+                  >
                     <span className="me-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-400">
                       Status
                     </span>
