@@ -6,6 +6,7 @@ import { eq } from "drizzle-orm";
 import { z } from "zod";
 
 import { getDb, schema } from "../server/db.js";
+import { recordChange } from "../server/change-log.js";
 
 // Sign-in credentials live in the auth layer, not in project_users: the
 // password is stored on the "account" row as `salt:key`, both hex, from scrypt
@@ -104,6 +105,14 @@ export default defineAction({
         statusCode: 409,
       });
 
+    await recordChange({
+      actorEmail: managerEmail,
+      category: "user",
+      action: "password set",
+      target: username.toLowerCase(),
+      summary: `Password set for ${username.toLowerCase()}`,
+      detail: { username: username.toLowerCase() },
+    });
     return { ok: true, username: username.toLowerCase() };
   },
 });
