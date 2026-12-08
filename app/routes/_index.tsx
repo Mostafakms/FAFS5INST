@@ -1226,7 +1226,7 @@ export default function HomeRoute() {
   useEffect(() => {
     try {
       const saved = window.localStorage.getItem(MODE_STORAGE_KEY);
-      if (saved === "Total" || saved === "Alarm" || saved === "Firefighting")
+      if (saved === "Total")
         setModeState(saved);
     } catch {
       /* storage unavailable */
