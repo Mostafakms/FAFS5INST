@@ -4705,6 +4705,32 @@ export default function HomeRoute() {
                             Open in Drive
                             <IconExternalLink size={13} />
                           </div>
+                          {(item.openPoints?.length || item.note || item.conflict) && (
+                            <div className="mt-3 space-y-1.5 rounded-lg border border-amber-200 bg-amber-50/60 px-3 py-2.5 md:col-span-6">
+                              {item.openPoints?.length ? (
+                                <>
+                                  <div className="text-[10px] font-bold uppercase tracking-[0.12em] text-amber-800">
+                                    Open points
+                                  </div>
+                                  <ul className="ms-4 list-disc space-y-0.5 text-[11px] leading-5 text-slate-700">
+                                    {item.openPoints.map((point) => (
+                                      <li key={point}>{point}</li>
+                                    ))}
+                                  </ul>
+                                </>
+                              ) : null}
+                              {item.note && (
+                                <p className="text-[11px] leading-5 text-slate-600">
+                                  {item.note}
+                                </p>
+                              )}
+                              {item.conflict && (
+                                <p className="rounded-md bg-white/80 px-2.5 py-1.5 text-[11px] leading-5 text-rose-800">
+                                  {item.conflict}
+                                </p>
+                              )}
+                            </div>
+                          )}
                         </a>
                       );
                     })}
