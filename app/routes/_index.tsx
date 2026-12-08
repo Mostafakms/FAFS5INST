@@ -1350,6 +1350,9 @@ export default function HomeRoute() {
     "Supervisor",
   );
   const [userFeedback, setUserFeedback] = useState("");
+  const [passwordUser, setPasswordUser] = useState<string | null>(null);
+  const [passwordDraft, setPasswordDraft] = useState("");
+  const [passwordFeedback, setPasswordFeedback] = useState("");
   const [bootstrapStatus, setBootstrapStatus] = useState<
     "loading" | "error" | "setup" | "ready"
   >("loading");
@@ -1889,6 +1892,19 @@ export default function HomeRoute() {
     onSuccess: (_result, variables) =>
       setUserFeedback(`${variables.username} was deactivated.`),
     onError: (error) => setUserFeedback(error.message),
+  });
+  const setUserPasswordMutation = useActionMutation<
+    unknown,
+    { username: string; password: string },
+    "set-project-user-password"
+  >("set-project-user-password", {
+    onSuccess: (_result, variables) => {
+      setPasswordUser(null);
+      setPasswordDraft("");
+      setPasswordFeedback("");
+      setUserFeedback(`Password updated for ${variables.username}.`);
+    },
+    onError: (error) => setPasswordFeedback(error.message),
   });
   const savePolygonMutation = useActionMutation<
     unknown,
@@ -2781,6 +2797,35 @@ export default function HomeRoute() {
       setUserFeedback("");
       deactivateUserMutation.mutate({ username });
     }
+  }
+
+  function openPasswordDialog(username: string) {
+    setUserFeedback("");
+    setPasswordFeedback("");
+    setPasswordDraft("");
+    setPasswordUser(username);
+  }
+
+  function closePasswordDialog() {
+    setPasswordUser(null);
+    setPasswordDraft("");
+    setPasswordFeedback("");
+  }
+
+  function submitPasswordChange(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!passwordUser) return;
+    if (passwordDraft.length < 12) {
+      setPasswordFeedback(
+        `Password must be at least 12 characters (you entered ${passwordDraft.length}).`,
+      );
+      return;
+    }
+    setPasswordFeedback("");
+    setUserPasswordMutation.mutate({
+      username: passwordUser,
+      password: passwordDraft,
+    });
   }
 
   async function uploadSiteMap(event: React.FormEvent<HTMLFormElement>) {
@@ -6184,6 +6229,21 @@ export default function HomeRoute() {
                                   {user.active ? "Active" : "Inactive"}
                                 </td>
                                 <td className="px-3 py-2.5">
+                                  <div className="flex flex-wrap items-center gap-1">
+                                  {user.role !== "Site Manager" && (
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        openPasswordDialog(user.username)
+                                      }
+                                      disabled={
+                                        setUserPasswordMutation.isPending
+                                      }
+                                      className="rounded-md px-2 py-1 font-semibold text-[#1c3041] hover:bg-slate-100 disabled:cursor-wait disabled:opacity-50"
+                                    >
+                                      Set password
+                                    </button>
+                                  )}
                                   {user.active ? (
                                     <button
                                       type="button"
@@ -6204,6 +6264,7 @@ export default function HomeRoute() {
                                   ) : (
                                     <span className="text-slate-400">—</span>
                                   )}
+                                  </div>
                                 </td>
                               </tr>
                             ))}
@@ -6217,6 +6278,81 @@ export default function HomeRoute() {
                       project accounts.
                     </div>
                   )}
+                </div>
+              )}
+
+              {passwordUser && (
+                <div
+                  className="fixed inset-0 z-50 flex items-end justify-center bg-[#081722]/45 p-0 backdrop-blur-[2px] sm:items-center sm:p-5"
+                  onMouseDown={(event) => {
+                    if (event.target === event.currentTarget)
+                      closePasswordDialog();
+                  }}
+                >
+                  <form
+                    onSubmit={submitPasswordChange}
+                    className="w-full max-w-md rounded-t-2xl bg-white p-5 shadow-2xl sm:rounded-2xl"
+                  >
+                    <div className="mb-4 flex items-start justify-between">
+                      <div>
+                        <h2 className="text-lg font-bold text-[#152c3d]">
+                          Set a new password
+                        </h2>
+                        <p className="mt-1 text-xs text-slate-500">
+                          {passwordUser} keeps the same username and role and
+                          signs in with this password next time.
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={closePasswordDialog}
+                        aria-label="Close password dialog"
+                        className="rounded-lg p-2 text-slate-400 hover:bg-slate-100"
+                      >
+                        ×
+                      </button>
+                    </div>
+                    <label className="text-[11px] font-semibold text-slate-600">
+                      New password (at least 12 characters)
+                      <input
+                        required
+                        minLength={12}
+                        maxLength={128}
+                        type="password"
+                        autoComplete="new-password"
+                        value={passwordDraft}
+                        onChange={(event) =>
+                          setPasswordDraft(event.target.value)
+                        }
+                        className="mt-1.5 h-10 w-full rounded-lg border border-slate-200 px-3 text-xs font-normal outline-none focus:border-slate-400"
+                      />
+                    </label>
+                    {passwordFeedback && (
+                      <p role="alert" className="mt-3 text-xs text-rose-700">
+                        {passwordFeedback}
+                      </p>
+                    )}
+                    <div className="mt-5 flex items-center justify-end gap-2">
+                      <button
+                        type="button"
+                        onClick={closePasswordDialog}
+                        className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50"
+                      >
+                        Cancel
+                      </button>
+                      <button
+                        disabled={
+                          setUserPasswordMutation.isPending ||
+                          passwordDraft.length < 12
+                        }
+                        className="rounded-lg bg-[#142b3c] px-4 py-2 text-xs font-semibold text-white hover:bg-[#1d3b50] disabled:opacity-50"
+                      >
+                        {setUserPasswordMutation.isPending
+                          ? "Saving…"
+                          : "Set password"}
+                      </button>
+                    </div>
+                  </form>
                 </div>
               )}
 
