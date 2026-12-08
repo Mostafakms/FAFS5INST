@@ -4657,11 +4657,6 @@ export default function HomeRoute() {
                           <div className="flex items-center justify-between gap-3 md:block">
                             <span className="text-[12px] font-bold tabular-nums text-[#142636]">
                               {item.tr}
-                              {item.revision && (
-                                <span className="ms-1 rounded bg-amber-100 px-1 py-0.5 text-[9px] font-bold uppercase tracking-wide text-amber-800">
-                                  {item.revision}
-                                </span>
-                              )}
                             </span>
                             <span
                               className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[10px] font-semibold md:hidden ${style.chip}`}
