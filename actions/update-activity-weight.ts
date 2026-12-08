@@ -4,6 +4,7 @@ import { and, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 
 import { getDb, schema } from "../server/db.js";
+import { recordChange } from "../server/change-log.js";
 
 export default defineAction({
   description: "Update all activity progress weights.",
@@ -35,6 +36,13 @@ export default defineAction({
       await Promise.all(weights.map(({ activityId, weight }) => tx.update(schema.activities)
         .set({ weight: String(weight) })
         .where(eq(schema.activities.id, activityId))));
+    });
+    await recordChange({
+      actorEmail: email,
+      category: "weights",
+      action: "activity weights",
+      summary: `Activity weights set to ${weights.map((item) => `${item.weight}%`).join(" / ")}`,
+      detail: { weights },
     });
     return { ok: true };
   },
