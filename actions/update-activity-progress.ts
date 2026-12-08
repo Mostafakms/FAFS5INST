@@ -4,6 +4,7 @@ import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 
 import { getDb, schema } from "../server/db.js";
+import { recordChange } from "../server/change-log.js";
 
 export default defineAction({
   description: "Update one building activity progress value and record its history.",
@@ -51,6 +52,14 @@ export default defineAction({
         note: note?.trim() ?? "",
         changedAt: now,
         changedBy: user.displayName,
+      });
+      await recordChange({
+        actorEmail: email,
+        category: "progress",
+        action: "activity progress",
+        target: `${building.buildingNumber} ${building.name}`,
+        summary: `${activity.name} on ${building.buildingNumber} ${building.name}: ${previousProgress}% → ${progress}%`,
+        detail: { buildingId, activityId, from: previousProgress, to: progress },
       });
       return { ok: true, previousProgress, progress };
     });
