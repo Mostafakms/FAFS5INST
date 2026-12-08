@@ -4,6 +4,7 @@ import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 
 import { getDb, schema } from "../server/db.js";
+import { recordChange } from "../server/change-log.js";
 
 export default defineAction({
   description:
@@ -66,6 +67,16 @@ export default defineAction({
           changedBy: user.displayName,
         });
         changed++;
+      }
+      if (changed > 0) {
+        await recordChange({
+          actorEmail: email,
+          category: "progress",
+          action: "building progress",
+          target: `${building.buildingNumber} ${building.name}`,
+          summary: `${changed} activity value${changed === 1 ? "" : "s"} updated on ${building.buildingNumber} ${building.name}`,
+          detail: { buildingId, changed },
+        });
       }
       return { ok: true, changed };
     });
