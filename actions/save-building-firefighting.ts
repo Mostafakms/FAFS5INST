@@ -4,6 +4,7 @@ import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 
 import { getDb, schema } from "../server/db.js";
+import { recordChange } from "../server/change-log.js";
 
 const TYPES = ["Water Spray", "FM-200", "CO2"] as const;
 
@@ -159,6 +160,14 @@ export default defineAction({
       .update(schema.buildings)
       .set({ notes })
       .where(eq(schema.buildings.id, buildingId));
+    await recordChange({
+      actorEmail: email,
+      category: "firefighting",
+      action: "firefighting update",
+      target: buildingId,
+      summary: `Firefighting data saved${status ? ` with status ${status}` : ""}${progress ? `, progress ${progress.join("/")}` : ""}`,
+      detail: { buildingId, types: unique, status: status ?? "", progress: progress ?? null },
+    });
     return { ok: true, buildingId, notes };
   },
 });
