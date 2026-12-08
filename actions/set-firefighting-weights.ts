@@ -4,6 +4,7 @@ import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 
 import { getDb, schema } from "../server/db.js";
+import { recordChange } from "../server/change-log.js";
 
 // The four firefighting activity weights are one project-wide setting. They are
 // stored as JSON in a single row (id "firefighting-weights") of the existing
@@ -54,6 +55,13 @@ export default defineAction({
     } else {
       await db.insert(schema.siteMaps).values(row);
     }
+    await recordChange({
+      actorEmail: email,
+      category: "weights",
+      action: "firefighting weights",
+      summary: `Firefighting weights set to ${weights.join(" / ")}`,
+      detail: { weights },
+    });
     return { ok: true, weights };
   },
 });
