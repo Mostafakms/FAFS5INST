@@ -16,6 +16,7 @@ import {
   IconChevronDown,
   IconChevronRight,
   IconClock,
+  IconHistory,
   IconDownload,
   IconExternalLink,
   IconFilter,
@@ -129,6 +130,15 @@ type CreateUserInput = {
   role: "Supervisor" | "Viewer";
 };
 type DeactivateUserInput = { username: string };
+type ChangeLogEntry = {
+  id: string;
+  createdAt: string;
+  actorName: string;
+  category: string;
+  action: string;
+  target: string;
+  summary: string;
+};
 type SaveBuildingInput = {
   buildingId?: string;
   buildingNumber: string;
@@ -157,6 +167,7 @@ const navItems = [
   { label: "Reports", icon: IconDownload },
   { label: "Transmittals", icon: IconFolderOpen },
   { label: "Progress history", icon: IconClock },
+  { label: "Change log", icon: IconHistory },
 ];
 
 const MAP_ZOOM_MIN = 100;
@@ -1870,6 +1881,16 @@ export default function HomeRoute() {
     "list-project-users",
     {},
     { enabled: dashboard.data?.userRole === "Site Manager" },
+  );
+  const changeLog = useActionQuery<ChangeLogEntry[]>(
+    "list-change-log",
+    {},
+    {
+      enabled:
+        bootstrapStatus === "ready" &&
+        session.status === "authenticated" &&
+        view === "Change log",
+    },
   );
   const createUserMutation = useActionMutation<
     unknown,
@@ -6031,6 +6052,58 @@ export default function HomeRoute() {
                       {mode === "Firefighting"
                         ? "Firefighting progress changes are not logged in the history. Switch to Alarm or Total to see the alarm activity history."
                         : "No progress history is available yet."}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {view === "Change log" && (
+                <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+                  <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 p-5">
+                    <div>
+                      <h2 className="text-sm font-bold text-[#1c3041]">
+                        Change log
+                      </h2>
+                      <p className="mt-1 text-xs text-slate-400">
+                        Who changed what, and when. Recording starts from today;
+                        earlier changes were not logged.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => void changeLog.refetch()}
+                      className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50"
+                    >
+                      Refresh
+                    </button>
+                  </div>
+                  {changeLog.data?.length ? (
+                    <div className="divide-y divide-slate-100">
+                      {changeLog.data.map((entry) => (
+                        <div
+                          key={entry.id}
+                          className="flex flex-wrap items-start justify-between gap-3 px-5 py-3.5"
+                        >
+                          <div className="min-w-0">
+                            <div className="text-xs font-semibold text-slate-700">
+                              {entry.summary}
+                            </div>
+                            <div className="mt-1 text-[11px] text-slate-400">
+                              {entry.actorName} · {entry.action}
+                              {entry.target ? ` · ${entry.target}` : ""}
+                            </div>
+                          </div>
+                          <span className="whitespace-nowrap text-[10px] text-slate-400">
+                            {dateText(entry.createdAt)}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="p-8 text-center text-xs text-slate-400">
+                      {changeLog.isLoading
+                        ? "Loading…"
+                        : "No changes recorded yet. Every change from now on appears here."}
                     </div>
                   )}
                 </div>
