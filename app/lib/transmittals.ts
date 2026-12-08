@@ -27,12 +27,6 @@ export type Transmittal = {
   issueDate?: string;
   /** Status exactly as written in the register (Approved, Under review, ...). */
   status?: string;
-  /** Open points still to settle, listed under the row on the site. */
-  openPoints?: string[];
-  /** Where the review trail is filed, shown under the row. */
-  note?: string;
-  /** An unresolved conflict on the record, shown under the row as a warning. */
-  conflict?: string;
 };
 
 export const TRANSMITTAL_CATEGORIES: {
@@ -406,13 +400,6 @@ export const TRANSMITTALS: Transmittal[] = [
     driveUrl: "https://drive.google.com/drive/folders/1u31c4kV2al15cIte4R8uKUb0mY3fVdQE",
     issueDate: "2026-10-27",
     status: "REVISE AND RESUBMIT",
-    openPoints: [
-      "Shutter and pressure relief opening list, pending the survey.",
-      "Cause & Effect Matrix, awaited from EPROM.",
-      "Installation details, to be submitted for approval.",
-    ],
-    note: "APRC's comment set and Petromaint's answers are filed in this transmittal's Drive folder.",
-    conflict: "Unresolved: Petromaint's answers state that an APRC mail of 15 Nov 2026 approved TR-37 for construction. That sits against the open points above and is not settled either way.",
   },
   {
     tr: "TR-038",
