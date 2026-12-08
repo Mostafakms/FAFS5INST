@@ -14,8 +14,6 @@ export type TransmittalCategory = "alarm" | "fighting" | "general";
 export type Transmittal = {
   /** Register number, e.g. "TR-001". */
   tr: string;
-  /** Revision label, when a transmittal has more than one issue. */
-  revision?: string;
   /** Short English title shown in the list. */
   title: string;
   /** Arabic title, when the register has one. */
@@ -248,21 +246,10 @@ export const TRANSMITTALS: Transmittal[] = [
   },
   {
     tr: "TR-022",
-    revision: "Rev.00",
-    title: "Cable Routing - Nitrogen Area",
-    titleAr: "مسارات كابلات - منطقة النيتروجين",
-    category: "alarm",
-    driveUrl: "https://drive.google.com/drive/folders/1gRnryYEQPMstRfpYevsiwVfA7m7p-AG-",
-    issueDate: "2026-09-13",
-    status: "APPROVED WITH COMMENT",
-  },
-  {
-    tr: "TR-022-R1",
-    revision: "Rev.01",
     title: "Cable Routing & Conduits Layout - Nitrogen Area",
     titleAr: "مسارات الكابلات والمواسير - منطقة النيتروجين",
     category: "alarm",
-    driveUrl: "https://drive.google.com/drive/folders/1hcpkHxXgDrkdYIRG-_d0HOBpU8veMEJA",
+    driveUrl: "https://drive.google.com/drive/folders/1gRnryYEQPMstRfpYevsiwVfA7m7p-AG-",
     issueDate: "2026-12-07",
     status: "Pending approval",
   },
@@ -653,11 +640,6 @@ export const TRANSMITTAL_BUILDINGS: TransmittalBuildingLink[] = [
   { tr: "TR-022", buildingId: "bf8ec368-0046-44c1-a214-ab60b6cb4f11", confidence: "high" },
   { tr: "TR-022", buildingId: "a8fc5beb-fb98-42cb-9d53-97f92d7139e2", confidence: "high" },
   { tr: "TR-022", buildingId: "bb17805b-4570-4822-8e3f-fbe9441639af", confidence: "high" },
-  { tr: "TR-022-R1", buildingId: "a10644fd-d08e-4b21-a169-b5ee15529d00", confidence: "high" },
-  { tr: "TR-022-R1", buildingId: "90e1cb22-6ec3-465e-b39d-401ad9b48ea1", confidence: "high" },
-  { tr: "TR-022-R1", buildingId: "bf8ec368-0046-44c1-a214-ab60b6cb4f11", confidence: "high" },
-  { tr: "TR-022-R1", buildingId: "a8fc5beb-fb98-42cb-9d53-97f92d7139e2", confidence: "high" },
-  { tr: "TR-022-R1", buildingId: "bb17805b-4570-4822-8e3f-fbe9441639af", confidence: "high" },
   { tr: "TR-023", buildingId: "6337f0cc-8d0f-4d7e-bfc3-fc9095d71cd1", confidence: "medium" },
   { tr: "TR-023", buildingId: "9e6818f2-0eff-4dc6-a308-7faf265e918b", confidence: "high" },
   { tr: "TR-023", buildingId: "41fb3dca-e54d-4369-b6e9-b772916c908a", confidence: "high" },
