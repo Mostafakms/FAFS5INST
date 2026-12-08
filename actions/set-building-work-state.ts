@@ -4,6 +4,7 @@ import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 
 import { getDb, schema } from "../server/db.js";
+import { recordChange } from "../server/change-log.js";
 
 export default defineAction({
   description:
@@ -93,6 +94,15 @@ export default defineAction({
         .set({ notes })
         .where(eq(schema.buildings.id, item.buildingId));
       updated.push(item.buildingId);
+    }
+    if (updated.length) {
+      await recordChange({
+        actorEmail: email,
+        category: "work state",
+        action: "work flag",
+        summary: `${updated.length} building work flag${updated.length === 1 ? "" : "s"} changed`,
+        detail: { items },
+      });
     }
     return { ok: true, updated, skipped };
   },
