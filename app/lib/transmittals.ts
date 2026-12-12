@@ -251,7 +251,7 @@ export const TRANSMITTALS: Transmittal[] = [
     category: "alarm",
     driveUrl: "https://drive.google.com/drive/folders/1gRnryYEQPMstRfpYevsiwVfA7m7p-AG-",
     issueDate: "2026-12-07",
-    status: "Pending approval",
+    status: "REVISE AND RESUBMIT",
   },
   {
     tr: "TR-023",
@@ -385,8 +385,8 @@ export const TRANSMITTALS: Transmittal[] = [
     titleAr: "إطفاء CO2 - منطقة 300-600-700",
     category: "fighting",
     driveUrl: "https://drive.google.com/drive/folders/1u31c4kV2al15cIte4R8uKUb0mY3fVdQE",
-    issueDate: "2026-10-27",
-    status: "REVISE AND RESUBMIT",
+    issueDate: "2026-12-08",
+    status: "PENDING APPROVAL",
   },
   {
     tr: "TR-038",
