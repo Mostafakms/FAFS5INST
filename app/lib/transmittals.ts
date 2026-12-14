@@ -458,7 +458,7 @@ export const TRANSMITTALS: Transmittal[] = [
     category: "fighting",
     driveUrl: "https://drive.google.com/drive/folders/1PwyTqyCBrQJRDDj6e_oiGCBH8oGlpT5q",
     issueDate: "2026-11-19",
-    status: "",
+    status: "APPROVED",
   },
   {
     tr: "TR-046",
