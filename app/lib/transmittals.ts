@@ -269,7 +269,7 @@ export const TRANSMITTALS: Transmittal[] = [
     category: "fighting",
     driveUrl: "https://drive.google.com/drive/folders/11hCIc1plAwogxf0AefyQbL_qNEKtg90z",
     issueDate: "2026-09-24",
-    status: "APPROVED WITH COMMENT",
+    status: "APPROVED",
   },
   {
     tr: "TR-025",
@@ -278,7 +278,7 @@ export const TRANSMITTALS: Transmittal[] = [
     category: "fighting",
     driveUrl: "https://drive.google.com/drive/folders/1CqZ0y98prbqYZQEC-Y2RV6Fk9_dWNEjn",
     issueDate: "2026-09-26",
-    status: "APPROVED WITH COMMENT",
+    status: "REVISE AND RESUBMIT",
   },
   {
     tr: "TR-026",
@@ -287,7 +287,7 @@ export const TRANSMITTALS: Transmittal[] = [
     category: "fighting",
     driveUrl: "https://drive.google.com/drive/folders/1W4cuJi2E-pvbnjjhosArJGJqTCvur_SK",
     issueDate: "2026-09-26",
-    status: "APPROVED WITH COMMENT",
+    status: "REVISE AND RESUBMIT",
   },
   {
     tr: "TR-027",
@@ -359,7 +359,7 @@ export const TRANSMITTALS: Transmittal[] = [
     category: "fighting",
     driveUrl: "https://drive.google.com/drive/folders/14jlfQ3Upw0jwW5WvyVFDOpY0AFlefKlP",
     issueDate: "2026-10-06",
-    status: "PENDING APPROVAL",
+    status: "APPROVED",
   },
   {
     tr: "TR-035",
@@ -413,7 +413,7 @@ export const TRANSMITTALS: Transmittal[] = [
     category: "alarm",
     driveUrl: "https://drive.google.com/drive/folders/1A64UOfvxT-jwwXuwvdaC67QHMawOoVE4",
     issueDate: "2026-10-29",
-    status: "PENDING APPROVAL",
+    status: "APPROVED WITH COMMENT",
   },
   {
     tr: "TR-041",
