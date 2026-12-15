@@ -469,6 +469,15 @@ export const TRANSMITTALS: Transmittal[] = [
     issueDate: "2026-11-26",
     status: "",
   },
+  {
+    tr: "TR-047",
+    title: "Cable Routing - Receiving Storages Area",
+    titleAr: "مسارات كابلات - منطقة مخازن الاستلام",
+    category: "alarm",
+    driveUrl: "https://drive.google.com/drive/folders/1wbnK5LVapHisMW6d6OFAJKew5r_I2wdK",
+    issueDate: "2026-12-09",
+    status: "PENDING APPROVAL",
+  },
 ];
 
 const MONTHS = [
