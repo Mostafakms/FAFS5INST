@@ -115,7 +115,7 @@ export const TRANSMITTALS: Transmittal[] = [
     titleAr: "مسارات كابلات - مرافق 01",
     category: "alarm",
     driveUrl: "https://drive.google.com/drive/folders/1Pe0pKKtGwlOQ7bJshfoLsNncrz6QINwi",
-    issueDate: "2026-06-09",
+    issueDate: "2026-07-04",
     status: "APPROVED WITH COMMENT",
   },
   {
@@ -313,7 +313,7 @@ export const TRANSMITTALS: Transmittal[] = [
     titleAr: "ستاندبايب - المنطقة الإدارية",
     category: "fighting",
     driveUrl: "https://drive.google.com/drive/folders/1nZmwnDyRBOVwzeB6QwAk1Q33svREgrgD",
-    issueDate: "2026-10-05",
+    issueDate: "2026-10-06",
     status: "APPROVED",
   },
   {
@@ -322,7 +322,7 @@ export const TRANSMITTALS: Transmittal[] = [
     titleAr: "ستاندبايب - المعمل الكيميائي",
     category: "fighting",
     driveUrl: "https://drive.google.com/drive/folders/1FGxLCE7X49-mXIpJCL3D5OdNMx69k20a",
-    issueDate: "2026-10-05",
+    issueDate: "2026-10-06",
     status: "hold",
   },
   {
@@ -331,7 +331,7 @@ export const TRANSMITTALS: Transmittal[] = [
     titleAr: "ستاندبايب - منطقة التدريب",
     category: "fighting",
     driveUrl: "https://drive.google.com/drive/folders/1kvdvHFQLkWjFl0_BsoEqmfkZetlKmkM1",
-    issueDate: "2026-10-05",
+    issueDate: "2026-10-06",
     status: "hold",
   },
   {
@@ -349,7 +349,7 @@ export const TRANSMITTALS: Transmittal[] = [
     titleAr: "ستاندبايب - منطقة الزيوت النهائية",
     category: "fighting",
     driveUrl: "https://drive.google.com/drive/folders/101ta59gfRnioELPOcwD2eBPawAij8i4j",
-    issueDate: "2026-10-05",
+    issueDate: "2026-10-06",
     status: "hold",
   },
   {
@@ -394,7 +394,7 @@ export const TRANSMITTALS: Transmittal[] = [
     titleAr: "إطفاء CO2 - منطقة العطريات",
     category: "fighting",
     driveUrl: "https://drive.google.com/drive/folders/1ulMMObYhYj0NG0kRsD1vZdgmcQsLufbZ",
-    issueDate: "2026-10-28",
+    issueDate: "2026-10-29",
     status: "PENDING APPROVAL",
   },
   {
@@ -412,7 +412,7 @@ export const TRANSMITTALS: Transmittal[] = [
     titleAr: "مسارات كابلات - الزيوت الأساسية",
     category: "alarm",
     driveUrl: "https://drive.google.com/drive/folders/1A64UOfvxT-jwwXuwvdaC67QHMawOoVE4",
-    issueDate: "2026-10-21",
+    issueDate: "2026-10-29",
     status: "PENDING APPROVAL",
   },
   {
