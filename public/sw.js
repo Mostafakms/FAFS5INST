@@ -1,3 +1,6 @@
+// The app asks for /version.json on every open and reloads once when the build
+// it gets back is not the one running, so a new deploy shows up without the
+// user clearing anything. Bump CACHE_NAME when the precache list changes.
 const CACHE_NAME = "fafs-static-v5";
 const PRECACHE = [
   "./manifest.json",
