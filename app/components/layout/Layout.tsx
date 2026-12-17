@@ -18,10 +18,11 @@ interface LayoutProps {
 export function Layout({ children }: LayoutProps) {
   return (
     <HeaderActionsProvider>
-      <div className="flex h-screen w-full flex-col overflow-hidden bg-background text-foreground">
-        <main className="agent-native-app-main min-w-0 flex-1 overflow-y-auto overscroll-contain">
-          {children}
-        </main>
+      {/* The page scrolls as the document, not inside a fixed-height pane: a
+          phone's long screenshot only captures the document, and a page that
+          scrolls in its own box stops at the first screen. */}
+      <div className="flex min-h-screen w-full flex-col bg-background text-foreground">
+        <main className="agent-native-app-main min-w-0 flex-1">{children}</main>
       </div>
     </HeaderActionsProvider>
   );
