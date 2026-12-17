@@ -4854,7 +4854,7 @@ export default function HomeRoute() {
                   </div>
                   <BuildingTable
                     buildings={filtered}
-                    detailsView={detailsView}
+                    detailsView={detailsView && mode === "Firefighting"}
                     onOpen={openBuilding}
                     onOpenTransmittals={(building) => setTransmittalBuildingId(building.id)}
                     onToggleWork={
