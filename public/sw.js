@@ -1,4 +1,4 @@
-const CACHE_NAME = "fafs-static-v4";
+const CACHE_NAME = "fafs-static-v5";
 const PRECACHE = [
   "./manifest.json",
   "./icon-192.png",
@@ -37,10 +37,13 @@ self.addEventListener("fetch", (event) => {
 
   // Navigations: network first, fall back to cache when offline.
   if (request.mode === "navigate") {
+    // A new-build check ("build" query) must never be stored: the page only
+    // asks for it to see what the server serves now.
+    const isBuildCheck = url.searchParams.has("build");
     event.respondWith(
       fetch(request)
         .then((response) => {
-          if (response.ok) {
+          if (response.ok && !isBuildCheck) {
             const copy = response.clone();
             caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
           }
