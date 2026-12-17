@@ -254,15 +254,69 @@
   background: hsl(var(--muted-foreground) / 0.34);
 }
 
+/* Printing a page: the paper gets the page itself, without the app around it.
+   The sidebar, the top bar and every control are left out, so any page prints
+   as a document (the Print / PDF button in the header). */
 @media print {
-  body * {
+  @page {
+    size: A4;
+    margin: 12mm;
+  }
+
+  html,
+  body {
+    background: #fff !important;
+  }
+
+  body {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  /* App chrome */
+  aside,
+  main > header {
+    display: none !important;
+  }
+
+  /* Controls: buttons, filters, search, the Total/Alarm/Firefighting switch */
+  button,
+  input,
+  select,
+  textarea,
+  [role="tablist"] {
+    display: none !important;
+  }
+
+  /* Content keeps the whole width and never scrolls sideways on paper */
+  main {
+    width: 100% !important;
+    max-width: none !important;
+  }
+
+  .overflow-x-auto {
+    overflow: visible !important;
+  }
+
+  table {
+    width: 100% !important;
+    min-width: 0 !important;
+  }
+
+  tr {
+    break-inside: avoid;
+  }
+
+  /* The weekly report still prints on its own sheet. Scoped to a page that
+     actually holds it, so printing any other page is not blank. */
+  body:has(#weekly-report) * {
     visibility: hidden;
   }
-  #weekly-report,
-  #weekly-report * {
+  body:has(#weekly-report) #weekly-report,
+  body:has(#weekly-report) #weekly-report * {
     visibility: visible;
   }
-  #weekly-report {
+  body:has(#weekly-report) #weekly-report {
     position: absolute;
     inset-inline: 0;
     top: 0;
