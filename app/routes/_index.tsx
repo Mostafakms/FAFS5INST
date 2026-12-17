@@ -3532,7 +3532,8 @@ export default function HomeRoute() {
         </div>
 
         <div className="mx-auto max-w-[1500px] px-4 py-7 md:px-8 md:py-9">
-          <div className="mb-7 flex flex-wrap items-end justify-between gap-4">
+          {/* On paper the print header above already carries this. */}
+          <div className="mb-7 flex flex-wrap items-end justify-between gap-4 print:hidden">
             <div>
               <div className="mb-2 flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.16em] text-amber-700">
                 <span className="h-px w-5 bg-amber-500" />
