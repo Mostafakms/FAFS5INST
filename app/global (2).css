@@ -1,0 +1,343 @@
+@import "@fontsource-variable/inter";
+
+@import "tailwindcss";
+@import "@agent-native/toolkit/styles.css";
+
+@source "./**/*.{ts,tsx}";
+
+:root {
+  --background: 210 20% 97%;
+  --foreground: 210 32% 13%;
+  --card: 0 0% 100%;
+  --card-foreground: 210 32% 13%;
+  --popover: 0 0% 100%;
+  --popover-foreground: 210 32% 13%;
+  --primary: 205 48% 17%;
+  --primary-foreground: 0 0% 100%;
+  --secondary: 205 25% 93%;
+  --secondary-foreground: 205 48% 17%;
+  --muted: 210 18% 94%;
+  --muted-foreground: 210 10% 45%;
+  --accent: 39 95% 92%;
+  --accent-foreground: 30 70% 25%;
+  --destructive: 0 76% 54%;
+  --destructive-foreground: 0 0% 98%;
+  --border: 210 16% 88%;
+  --input: 210 16% 88%;
+  --ring: 204 34% 47%;
+  --radius: 0.65rem;
+  --sidebar-background: 205 48% 17%;
+  --sidebar-foreground: 210 18% 76%;
+  --sidebar-primary: 42 96% 55%;
+  --sidebar-primary-foreground: 205 48% 17%;
+  --sidebar-accent: 205 28% 25%;
+  --sidebar-accent-foreground: 0 0% 100%;
+  --sidebar-border: 205 28% 25%;
+  --sidebar-ring: 42 96% 55%;
+  --chat-sidebar-width: 17.25rem;
+  --chat-sidebar-content-inset: 0.5rem;
+  --chat-sidebar-row-padding: 0.75rem;
+  --chat-sidebar-title-fade: 1.25rem;
+}
+
+.chat-layout-shell {
+  --agent-layout-left-drawer-expanded-width: var(--chat-sidebar-width);
+  --agent-native-lower-surface: var(--agent-kit-nav-surface);
+}
+
+.agentkit-chat-empty-copy {
+  text-align: center;
+}
+
+.agentkit-chat-empty-copy h1 {
+  margin: 0;
+  color: hsl(var(--foreground));
+  font-size: 1.5rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.agent-kit-chat-footer-stack {
+  inline-size: min(100%, 47rem);
+  margin-inline: auto;
+  pointer-events: auto;
+}
+
+.agent-kit-chat-footer-stack > .agentkit-composer-stack {
+  inline-size: 100%;
+}
+
+.agent-kit-chat-guided-question {
+  max-block-size: min(32rem, 58dvh);
+  overflow: auto;
+  margin-block-end: 0.5rem;
+  border: 1px solid var(--agentkit-border);
+  border-radius: var(--agentkit-radius);
+  background: var(--agentkit-surface);
+  box-shadow: var(--agentkit-elevation);
+}
+
+.chat-sidebar-history .an-chat-history__list {
+  padding-top: 0;
+}
+
+.chat-sidebar-history .an-chat-history__section-label {
+  padding: 8px
+    calc(var(--chat-sidebar-content-inset) + var(--chat-sidebar-row-padding))
+    5px;
+  color: hsl(var(--sidebar-foreground) / 0.66);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.chat-sidebar-history.an-chat-history--rail .an-chat-history-row {
+  margin-inline: var(--chat-sidebar-content-inset);
+  border-radius: calc(var(--radius) + 2px);
+}
+
+.chat-sidebar-history.an-chat-history--rail .an-chat-history-row__button {
+  min-height: 34px;
+  padding-block: 7px;
+  padding-inline: var(--chat-sidebar-row-padding);
+  color: hsl(var(--sidebar-foreground));
+}
+
+.chat-sidebar-history.an-chat-history--rail
+  .an-chat-history-row--has-menu
+  .an-chat-history-row__button {
+  padding-inline-end: calc(var(--chat-sidebar-row-padding) + 1.5rem);
+}
+
+.chat-sidebar-history .an-chat-history-row__title {
+  flex: 1 1 auto;
+  color: hsl(var(--sidebar-accent-foreground));
+  font-size: 13px;
+  font-weight: 400;
+  text-overflow: clip;
+}
+
+.chat-sidebar-thread-title-shell {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 6px;
+}
+
+.chat-sidebar-thread-title {
+  display: block;
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.chat-sidebar-thread-running {
+  color: hsl(var(--sidebar-foreground) / 0.72);
+}
+
+.chat-sidebar-thread-title[data-overflow="true"] {
+  mask-image: linear-gradient(
+    to right,
+    hsl(var(--foreground)) 0,
+    hsl(var(--foreground)) calc(100% - var(--chat-sidebar-title-fade)),
+    hsl(var(--foreground) / 0) 100%
+  );
+}
+
+.chat-sidebar-thread-title__content {
+  display: block;
+  width: max-content;
+  transform: translateX(0);
+}
+
+.an-chat-history-row:hover
+  .chat-sidebar-thread-title[data-overflow="true"]
+  .chat-sidebar-thread-title__content {
+  animation: chat-sidebar-title-reveal
+    var(--chat-sidebar-title-duration, 1800ms) ease-in-out 350ms;
+}
+
+.chat-sidebar-thread-details {
+  border-color: hsl(var(--sidebar-border));
+}
+
+.chat-sidebar-history.an-chat-history--rail
+  .an-chat-history-row__menu-trigger--pinned {
+  pointer-events: none;
+  opacity: 0;
+}
+
+.chat-sidebar-history.an-chat-history--rail
+  .an-chat-history-row:hover
+  .an-chat-history-row__menu-trigger--pinned,
+.chat-sidebar-history.an-chat-history--rail
+  .an-chat-history-row:focus-within
+  .an-chat-history-row__menu-trigger--pinned,
+.chat-sidebar-history.an-chat-history--rail
+  .an-chat-history-row__menu-trigger--pinned[aria-expanded="true"] {
+  pointer-events: auto;
+  opacity: 1;
+}
+
+@keyframes chat-sidebar-title-reveal {
+  to {
+    transform: translateX(calc(-1 * var(--chat-sidebar-title-shift, 0px)));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .an-chat-history-row:hover .chat-sidebar-thread-title__content {
+    animation: none;
+  }
+}
+
+.chat-sidebar-history.an-chat-history--rail
+  .an-chat-history-row--active
+  .an-chat-history-row__button {
+  background: hsl(var(--sidebar-accent));
+  color: hsl(var(--sidebar-accent-foreground));
+}
+
+.dark {
+  --background: 210 28% 9%;
+  --foreground: 210 18% 90%;
+  --card: 210 25% 13%;
+  --card-foreground: 210 18% 90%;
+  --popover: 210 25% 13%;
+  --popover-foreground: 210 18% 90%;
+  --primary: 42 96% 55%;
+  --primary-foreground: 205 48% 17%;
+  --secondary: 205 24% 19%;
+  --secondary-foreground: 210 18% 90%;
+  --muted: 210 23% 16%;
+  --muted-foreground: 210 12% 62%;
+  --accent: 35 45% 20%;
+  --accent-foreground: 42 96% 75%;
+  --destructive: 0 65% 49%;
+  --destructive-foreground: 0 0% 98%;
+  --border: 210 20% 23%;
+  --input: 210 20% 23%;
+  --ring: 42 96% 55%;
+  --radius: 0.65rem;
+  --sidebar-background: 210 36% 8%;
+  --sidebar-foreground: 210 14% 70%;
+  --sidebar-primary: 42 96% 55%;
+  --sidebar-primary-foreground: 205 48% 17%;
+  --sidebar-accent: 205 28% 18%;
+  --sidebar-accent-foreground: 0 0% 96%;
+  --sidebar-border: 210 20% 18%;
+  --sidebar-ring: 42 96% 55%;
+}
+
+@layer base {
+  body {
+    @apply bg-background text-foreground;
+    font-family: "Inter Variable", "Inter", sans-serif;
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  }
+}
+
+::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: hsl(var(--muted-foreground) / 0.22);
+  border-radius: 3px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: hsl(var(--muted-foreground) / 0.34);
+}
+
+/* Printing a page: the paper gets the page itself, without the app around it.
+   The sidebar, the top bar and every control are left out, so any page prints
+   as a document (the Print / PDF button in the header). */
+@media print {
+  @page {
+    size: A4;
+    margin: 12mm;
+  }
+
+  html,
+  body {
+    background: #fff !important;
+  }
+
+  body {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  /* App chrome */
+  aside,
+  main > header {
+    display: none !important;
+  }
+
+  /* Controls: buttons, filters, search, the Total/Alarm/Firefighting switch */
+  button,
+  input,
+  select,
+  textarea,
+  [role="tablist"] {
+    display: none !important;
+  }
+
+  /* Content keeps the whole width and never scrolls sideways on paper */
+  main {
+    width: 100% !important;
+    max-width: none !important;
+  }
+
+  /* The screen keeps lists inside scrolling boxes; paper must show all of it,
+     however many pages that takes. */
+  .overflow-x-auto,
+  .overflow-y-auto,
+  .overflow-hidden {
+    overflow: visible !important;
+    max-height: none !important;
+  }
+
+  html,
+  body {
+    height: auto !important;
+    overflow: visible !important;
+  }
+
+  table {
+    width: 100% !important;
+    min-width: 0 !important;
+    break-inside: auto;
+  }
+
+  /* The column headings come back at the top of every printed page. */
+  thead {
+    display: table-header-group;
+  }
+
+  tr {
+    break-inside: avoid;
+  }
+
+  /* The weekly report still prints on its own sheet. Scoped to a page that
+     actually holds it, so printing any other page is not blank. */
+  body:has(#weekly-report) * {
+    visibility: hidden;
+  }
+  body:has(#weekly-report) #weekly-report,
+  body:has(#weekly-report) #weekly-report * {
+    visibility: visible;
+  }
+  body:has(#weekly-report) #weekly-report {
+    position: absolute;
+    inset-inline: 0;
+    top: 0;
+    border: 0;
+    box-shadow: none;
+  }
+}
