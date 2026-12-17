@@ -636,6 +636,9 @@ const AR_OVERRIDES: Record<string, string> = {
   "Automatic (from activities)": "تلقائي (من الأنشطة)",
   "Status reason (required)": "سبب الحالة (مطلوب)",
   "Has firefighting": "فيه إطفاء",
+  "Show details": "عرض التفاصيل",
+  Compact: "مختصر",
+  "Firefighting units": "وحدات الإطفاء",
   "Firefighting buildings by type": "مباني الإطفاء حسب النوع",
   Firefighting: "الإطفاء",
   "Alarm progress": "تقدم الإنذار",
@@ -1189,6 +1192,38 @@ function ModeSwitch({
     </div>
   );
 }
+function DetailsToggle({
+  value,
+  onChange,
+}: {
+  value: boolean;
+  onChange: (next: boolean) => void;
+}) {
+  return (
+    <div
+      role="group"
+      aria-label="Building details"
+      className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white p-1"
+    >
+      <button
+        type="button"
+        aria-pressed={!value}
+        onClick={() => onChange(false)}
+        className={`h-9 rounded-lg px-3 text-xs font-semibold ${value ? "text-slate-600 hover:bg-slate-50" : "bg-[#142b3c] text-white"}`}
+      >
+        Compact
+      </button>
+      <button
+        type="button"
+        aria-pressed={value}
+        onClick={() => onChange(true)}
+        className={`h-9 rounded-lg px-3 text-xs font-semibold ${value ? "bg-[#142b3c] text-white" : "text-slate-600 hover:bg-slate-50"}`}
+      >
+        Show details
+      </button>
+    </div>
+  );
+}
 const polygonColors: Record<string, { fill: string; stroke: string }> = {
   Finished: { fill: "rgba(16,185,129,0.2)", stroke: "#059669" },
   "In progress": { fill: "rgba(245,158,11,0.22)", stroke: "#d97706" },
@@ -1217,6 +1252,7 @@ export default function HomeRoute() {
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<string[]>([]);
   const [ffFilter, setFfFilter] = useState<string[]>([]);
+  const [detailsView, setDetailsView] = useState(false);
   const [workFilter, setWorkFilter] = useState<string[]>([]);
   const [mode, setModeState] = useState<ViewMode>("Total");
   const [transmittalCategory, setTransmittalCategory] = useState<
@@ -3443,6 +3479,9 @@ export default function HomeRoute() {
               {view !== "Settings" && view !== "Transmittals" && (
                 <ModeSwitch value={mode} onChange={setMode} />
               )}
+              {view === "Buildings" && mode === "Firefighting" && (
+                <DetailsToggle value={detailsView} onChange={setDetailsView} />
+              )}
               <button
                 onClick={() => setView("Reports")}
                 className="inline-flex h-9 items-center gap-2 rounded-lg border border-slate-200 bg-white px-3.5 text-xs font-semibold text-slate-600 shadow-sm transition hover:border-slate-300 hover:bg-slate-50"
@@ -4818,6 +4857,7 @@ export default function HomeRoute() {
                   </div>
                   <BuildingTable
                     buildings={filtered}
+                    detailsView={detailsView}
                     onOpen={openBuilding}
                     onOpenTransmittals={(building) => setTransmittalBuildingId(building.id)}
                     onToggleWork={
@@ -6995,8 +7035,84 @@ function ProgressBar({ value }: { value: number }) {
   );
 }
 
+const FF_DETAIL_COLUMNS = "84px minmax(0,1fr) 92px 78px 92px 62px 106px";
+const FF_DETAIL_LABELS = [
+  "Type",
+  "Unit",
+  "Workshop drawings",
+  "Installation",
+  "Commissioning",
+  "As-built",
+  "Unit %",
+];
+
+// Every firefighting unit of a building on one line: type, unit name, the four
+// activity values and the unit's own progress. Read-only.
+function UnitsGrid({ building }: { building: Building }) {
+  const ff = parseFirefighting(building.notes);
+  if (!ff.units.length) return null;
+  return (
+    <div className="rounded-lg bg-white px-3 pb-1.5 pt-2">
+      <div
+        className="grid items-center gap-x-3 pb-1"
+        style={{ gridTemplateColumns: FF_DETAIL_COLUMNS }}
+      >
+        {FF_DETAIL_LABELS.map((label, index) => (
+          <div
+            key={label}
+            className={`${index > 1 ? "text-right" : "text-left"} text-[9px] font-semibold tracking-[0.02em] text-slate-400`}
+          >
+            {label}
+          </div>
+        ))}
+      </div>
+      {ff.units.map((unit, index) => {
+        const value = unitProgressOf(unit, ff.actWeights);
+        return (
+          <div
+            key={unit.id}
+            className={`grid items-center gap-x-3 py-[5px] ${index ? "border-t border-slate-100" : ""}`}
+            style={{ gridTemplateColumns: FF_DETAIL_COLUMNS }}
+          >
+            <div>
+              <span className="inline-flex items-center rounded-full border border-[#cbdbe4] bg-[#eef4f7] px-2 py-[1px] text-[10px] font-bold text-[#1b3345]">
+                {unit.type}
+              </span>
+            </div>
+            <div className="truncate text-[11px] text-slate-700" title={unit.name}>
+              {unit.name}
+            </div>
+            {unit.progress.map((activity, activityIndex) => (
+              <div
+                key={activityIndex}
+                className={`text-right tabular-nums ${activity ? "text-slate-600" : "text-slate-300"}`}
+              >
+                {activity}
+              </div>
+            ))}
+            <div className="flex items-center justify-end gap-2">
+              <div className="h-[4px] w-14 overflow-hidden rounded-full bg-slate-100">
+                <div
+                  className={`h-full rounded-full ${value > 0 ? "bg-amber-500" : "bg-slate-300"}`}
+                  style={{
+                    width: `${Math.max(0, Math.min(100, value))}%`,
+                  }}
+                />
+              </div>
+              <span className="w-10 text-right text-[11px] font-bold tabular-nums text-slate-700">
+                {pct(value)}
+              </span>
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
 function BuildingTable({
   buildings,
+  detailsView,
   onOpen,
   onOpenTransmittals,
   onAssignOnMap,
@@ -7006,6 +7122,7 @@ function BuildingTable({
   onToggleWork,
 }: {
   buildings: Building[];
+  detailsView?: boolean;
   onLocate?: (building: Building) => void;
   onOpen: (building: Building) => void;
   onOpenTransmittals?: (building: Building) => void;
@@ -7189,6 +7306,11 @@ function BuildingTable({
                 </button>
               )}
             </div>
+            {detailsView && (
+              <div className="mt-3">
+                <UnitsGrid building={building} />
+              </div>
+            )}
           </div>
         ))}
       </div>
@@ -7209,7 +7331,7 @@ function BuildingTable({
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100">
-            {sortedBuildings.map((building) => (
+            {sortedBuildings.map((building) => [
               <tr
                 key={building.id}
                 onClick={() => onOpen(building)}
@@ -7342,8 +7464,20 @@ function BuildingTable({
                     <IconChevronRight size={15} className="text-slate-300" />
                   </div>
                 </td>
-              </tr>
-            ))}
+              </tr>,
+              detailsView && parseFirefighting(building.notes).units.length > 0 ? (
+                <tr
+                  key={`${building.id}-firefighting-units`}
+                  className="bg-[#f8fafb]"
+                >
+                  <td colSpan={6} className="px-5 pb-4 pt-1 md:px-6">
+                    <div className="ms-[44px]">
+                      <UnitsGrid building={building} />
+                    </div>
+                  </td>
+                </tr>
+              ) : null,
+            ])}
           </tbody>
         </table>
       </div>
