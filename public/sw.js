@@ -41,7 +41,9 @@ self.addEventListener("fetch", (event) => {
     // asks for it to see what the server serves now.
     const isBuildCheck = url.searchParams.has("build");
     event.respondWith(
-      fetch(request)
+      // "reload" skips the browser's ten-minute HTML cache, so opening the app
+      // asks the server for the page as it is now.
+      fetch(request, { cache: "reload" })
         .then((response) => {
           if (response.ok && !isBuildCheck) {
             const copy = response.clone();
