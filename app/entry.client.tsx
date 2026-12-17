@@ -17,50 +17,39 @@ hydrateRoot(document, <HydratedRouter />);
 //
 // The installed app (the PWA on the phone, the APK, a tab left open) can come
 // back without loading the page again, so the phone keeps running the build it
-// opened with. The page HTML is also CDN-cached for ten minutes. So on every
-// open, and whenever the app returns to the foreground, ask the server which
-// entry bundle it is serving and reload once if it is not the one running here.
+// opened with, and the page HTML is also cached for ten minutes. So on every
+// open, and whenever the app comes back to the foreground, ask the server for
+// its build id and reload once when it is not the build running here.
 // ---------------------------------------------------------------------------
+const BUILD_ID: string = typeof __BUILD_ID__ === "string" ? __BUILD_ID__ : "";
 const RELOAD_KEY = "fafs-build-reload";
 const CHECK_EVERY_MS = 60_000;
 
-// "/assets/entry.client-abc123.js" - the name changes on every build.
-const entryBundleIn = (text: string) =>
-  (text.match(/\/assets\/entry\.client-[A-Za-z0-9_-]+\.js/) ?? [""])[0];
-
-const runningBundle = () => {
-  const loaded = performance
-    .getEntriesByType("resource")
-    .map((entry) => entry.name)
-    .find((name) => /\/assets\/entry\.client-[A-Za-z0-9_-]+\.js/.test(name));
-  return entryBundleIn(loaded ?? document.documentElement.innerHTML);
-};
-
-const reloadTo = (serverBundle: string) => {
+const reloadTo = (serverBuild: string) => {
   try {
     // Never loop: if we already reloaded for this build, stay on what we have.
-    if (sessionStorage.getItem(RELOAD_KEY) === serverBundle) return;
-    sessionStorage.setItem(RELOAD_KEY, serverBundle);
+    if (sessionStorage.getItem(RELOAD_KEY) === serverBuild) return;
+    sessionStorage.setItem(RELOAD_KEY, serverBuild);
   } catch {
     // No session storage: reload once anyway.
   }
   const url = new URL(window.location.href);
-  url.searchParams.set("v", serverBundle.replace(/\W+/g, "").slice(-10));
+  url.searchParams.set("v", serverBuild.replace(/\W+/g, "").slice(-10));
   window.location.replace(url.toString());
 };
 
 const checkForNewBuild = async () => {
+  if (!BUILD_ID) return;
   try {
-    const running = runningBundle();
-    if (!running) return;
     // A fresh cache key, so neither the CDN nor the browser answers from cache.
-    const response = await fetch(`${appPath("/")}?build=${Date.now()}`, {
-      cache: "no-store",
-    });
+    const response = await fetch(
+      `${appPath("/version.json")}?build=${Date.now()}`,
+      { cache: "no-store" },
+    );
     if (!response.ok) return;
-    const served = entryBundleIn(await response.text());
-    if (served && served !== running) {
-      reloadTo(served);
+    const body = (await response.json()) as { buildId?: string };
+    if (body?.buildId && body.buildId !== BUILD_ID) {
+      reloadTo(body.buildId);
       return;
     }
     sessionStorage.removeItem(RELOAD_KEY);
@@ -77,13 +66,11 @@ const checkWhenStale = () => {
   void checkForNewBuild();
 };
 
-if (import.meta.env.PROD) {
+if ("serviceWorker" in navigator && import.meta.env.PROD) {
   window.addEventListener("load", checkWhenStale);
   window.addEventListener("focus", checkWhenStale);
   document.addEventListener("visibilitychange", checkWhenStale);
-}
 
-if ("serviceWorker" in navigator && import.meta.env.PROD) {
   window.addEventListener("load", () => {
     navigator.serviceWorker
       .register(appPath("/sw.js"), { updateViaCache: "none" })
