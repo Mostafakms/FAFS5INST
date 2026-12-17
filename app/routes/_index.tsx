@@ -23,6 +23,7 @@ import {
   IconFolderOpen,
   IconPlus,
   IconPencil,
+  IconPrinter,
   IconTrash,
   IconLayoutDashboard,
   IconLogout,
@@ -1250,6 +1251,9 @@ export default function HomeRoute() {
   const [statusFilter, setStatusFilter] = useState<string[]>([]);
   const [ffFilter, setFfFilter] = useState<string[]>([]);
   const [detailsView, setDetailsView] = useState(false);
+  // Date printed at the top of a printed page; filled on the client so the
+  // server and the browser never disagree.
+  const [printDate, setPrintDate] = useState("");
   const [workFilter, setWorkFilter] = useState<string[]>([]);
   const [mode, setModeState] = useState<ViewMode>("Total");
   const [transmittalCategory, setTransmittalCategory] = useState<
@@ -1276,6 +1280,15 @@ export default function HomeRoute() {
     } catch {
       /* storage unavailable */
     }
+  }, []);
+  useEffect(() => {
+    setPrintDate(
+      new Date().toLocaleDateString("en-GB", {
+        day: "2-digit",
+        month: "short",
+        year: "numeric",
+      }),
+    );
   }, []);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [lang, setLang] = useState<AppLang>("en");
@@ -3458,6 +3471,28 @@ export default function HomeRoute() {
           </div>
         </header>
 
+        {/* Printed at the top of the page when he prints it. */}
+        <div className="hidden px-4 pt-5 print:block md:px-8">
+          <div className="flex items-end justify-between gap-6 border-b border-slate-300 pb-2">
+            <div>
+              <div className="text-[10px] font-bold uppercase tracking-[0.16em] text-amber-700">
+                Amreya Petroleum Refining Company
+              </div>
+              <div className="mt-0.5 text-[15px] font-bold text-[#142636]">
+                {`FAFS project · ${view}${
+                  view === "Buildings" || view === "Dashboard"
+                    ? ` · ${mode}`
+                    : ""
+                }`}
+              </div>
+            </div>
+            <div className="text-right text-[10px] leading-4 text-slate-500">
+              <div>Fire alarm &amp; firefighting alarm system implementation</div>
+              <div>{printDate}</div>
+            </div>
+          </div>
+        </div>
+
         <div className="mx-auto max-w-[1500px] px-4 py-7 md:px-8 md:py-9">
           <div className="mb-7 flex flex-wrap items-end justify-between gap-4">
             <div>
@@ -3479,6 +3514,13 @@ export default function HomeRoute() {
               {view === "Buildings" && mode === "Firefighting" && (
                 <DetailsToggle value={detailsView} onChange={setDetailsView} />
               )}
+              <button
+                onClick={() => window.print()}
+                className="inline-flex h-9 items-center gap-2 rounded-lg border border-slate-200 bg-white px-3.5 text-xs font-semibold text-slate-600 shadow-sm transition hover:border-slate-300 hover:bg-slate-50"
+              >
+                <IconPrinter size={15} />
+                Print / PDF
+              </button>
               <button
                 onClick={() => setView("Reports")}
                 className="inline-flex h-9 items-center gap-2 rounded-lg border border-slate-200 bg-white px-3.5 text-xs font-semibold text-slate-600 shadow-sm transition hover:border-slate-300 hover:bg-slate-50"
