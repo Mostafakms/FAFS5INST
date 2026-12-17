@@ -66,29 +66,32 @@ export default defineAction({
       .limit(1);
     if (!building) fail("Building not found", { statusCode: 404 });
     const existing = building.notes ?? "";
+    // notes is one JSON object shared by several features: the panel code,
+    // the alarm ACTIVE/IDLE flag (notes.work) and the firefighting ACTIVE/IDLE
+    // flag (notes.firefighting.work). Read it once and keep every key, so a
+    // firefighting save changes only notes.firefighting.
+    let notesObj: Record<string, unknown> = {};
     if (existing.trim()) {
-      let ok = false;
+      let parsed: unknown = null;
       try {
-        const parsed = JSON.parse(existing);
-        ok =
-          parsed &&
-          typeof parsed === "object" &&
-          ("firefighting" in parsed || "panel" in parsed);
+        parsed = JSON.parse(existing);
       } catch {
-        ok = false;
+        parsed = null;
       }
-      if (!ok)
+      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed))
         fail("This building already has other notes; not overwriting", {
           statusCode: 409,
         });
+      notesObj = parsed as Record<string, unknown>;
     }
+    const storedFF: Record<string, unknown> =
+      notesObj.firefighting &&
+      typeof notesObj.firefighting === "object" &&
+      !Array.isArray(notesObj.firefighting)
+        ? (notesObj.firefighting as Record<string, unknown>)
+        : {};
     // Keep units that the caller did not send.
-    let stored: { units?: unknown[] } = {};
-    try {
-      stored = existing.trim() ? JSON.parse(existing).firefighting ?? {} : {};
-    } catch {
-      stored = {};
-    }
+    const stored = storedFF as { units?: unknown[] };
     if (!isManager) {
       // A Supervisor can only change progress values and the Hold status.
       // Systems, description and the units' names and weights stay as stored.
@@ -134,28 +137,30 @@ export default defineAction({
     const keptUnits = (units ?? (stored.units as typeof units) ?? []).filter(
       (u) => unique.includes(u.type),
     );
-    let panel = "";
-    try {
-      const p = existing.trim() ? JSON.parse(existing).panel : "";
-      panel = typeof p === "string" ? p : "";
-    } catch {
-      panel = "";
+    const nextNotes: Record<string, unknown> = { ...notesObj };
+    if (unique.length) {
+      const nextFF: Record<string, unknown> = {
+        ...storedFF,
+        types: unique,
+        comment: comment.trim(),
+        progress: progress ?? storedFF.progress ?? [0, 0, 0, 0],
+      };
+      if (keptUnits.length) nextFF.units = keptUnits;
+      else delete nextFF.units;
+      if (status) {
+        nextFF.status = status;
+        nextFF.reason = (reason ?? "").trim();
+      } else {
+        delete nextFF.status;
+        delete nextFF.reason;
+      }
+      nextNotes.firefighting = nextFF;
+    } else {
+      delete nextNotes.firefighting;
     }
-    const panelPart = panel ? { panel } : {};
-    const notes = unique.length
-      ? JSON.stringify({
-          ...panelPart,
-          firefighting: {
-            types: unique,
-            comment: comment.trim(),
-            progress: progress ?? [0, 0, 0, 0],
-            ...(keptUnits.length ? { units: keptUnits } : {}),
-            ...(status ? { status, reason: (reason ?? "").trim() } : {}),
-          },
-        })
-      : panel
-        ? JSON.stringify(panelPart)
-        : "";
+    const notes = Object.keys(nextNotes).length
+      ? JSON.stringify(nextNotes)
+      : "";
     await db
       .update(schema.buildings)
       .set({ notes })
