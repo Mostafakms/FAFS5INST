@@ -4917,7 +4917,7 @@ export default function HomeRoute() {
                       {buildingFeedback}
                     </p>
                   )}
-                  <div className="border-b border-slate-100 px-5 py-3">
+                  <div className="border-b border-slate-100 px-5 py-3 print:hidden">
                     <StatusFilterChips
                       value={statusFilter}
                       onChange={setStatusFilter}
