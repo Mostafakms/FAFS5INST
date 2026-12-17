@@ -294,13 +294,50 @@
     max-width: none !important;
   }
 
-  .overflow-x-auto {
+  /* The screen keeps lists inside scrolling boxes; paper must show all of it,
+     however many pages that takes. */
+  .overflow-x-auto,
+  .overflow-y-auto,
+  .overflow-hidden {
+    overflow: visible !important;
+    max-height: none !important;
+  }
+
+  html,
+  body {
+    height: auto !important;
     overflow: visible !important;
   }
 
   table {
     width: 100% !important;
     min-width: 0 !important;
+    break-inside: auto;
+  }
+
+  /* The column headings come back at the top of every printed page. Some of
+     them are also the sort buttons, so their text stays on paper. */
+  thead {
+    display: table-header-group;
+  }
+
+  thead button {
+    display: inline !important;
+    padding: 0 !important;
+    border: 0 !important;
+    background: none !important;
+    color: inherit !important;
+    font: inherit !important;
+    letter-spacing: inherit !important;
+    text-align: left !important;
+  }
+
+  /* In the buildings list the last two columns hold controls, not data. */
+  .min-w-\[700px\] th:nth-child(5),
+  .min-w-\[700px\] th:nth-child(6),
+  .min-w-\[700px\] td:nth-child(5),
+  .min-w-\[700px\] td:nth-child(6) {
+    display: none !important;
   }
 
   tr {
