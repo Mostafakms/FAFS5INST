@@ -962,6 +962,27 @@ let VIEW_MODE: ViewMode = "Total";
 // project (Settings page). HomeRoute sets it from the dashboard data.
 let FF_ACT_WEIGHTS: number[] = [25, 25, 25, 25];
 const MODE_STORAGE_KEY = "fafs-view-mode";
+// The page, the mode, the filters, the search and the sort are kept in the URL,
+// so a filtered view can be copied and sent: the link opens the same view.
+const urlParams = () =>
+  new URLSearchParams(
+    typeof window === "undefined" ? "" : window.location.search,
+  );
+const urlText = (name: string) => urlParams().get(name) ?? "";
+const urlList = (name: string) =>
+  urlText(name)
+    .split(",")
+    .map((value) => value.trim())
+    .filter(Boolean);
+const setUrlParams = (values: Record<string, string | null>) => {
+  if (typeof window === "undefined") return;
+  const url = new URL(window.location.href);
+  for (const [name, value] of Object.entries(values)) {
+    if (value) url.searchParams.set(name, value);
+    else url.searchParams.delete(name);
+  }
+  window.history.replaceState(window.history.state, "", url.toString());
+};
 const ffOf = (building: Building) => parseFirefighting(building.notes);
 const hasFirefighting = (building: Building) => ffOf(building).types.length > 0;
 // Panel flag: stored next to the firefighting data in notes ({"panel":"2/2"}).
@@ -1242,20 +1263,25 @@ function transmittalChipClass(active: boolean) {
 }
 
 export default function HomeRoute() {
-  const [view, setView] = useState("Dashboard");
+  const [view, setView] = useState(() => urlText("view") || "Dashboard");
   const [selected, setSelected] = useState<Building | null>(null);
   const [transmittalBuildingId, setTransmittalBuildingId] = useState<
     string | null
   >(null);
-  const [search, setSearch] = useState("");
-  const [statusFilter, setStatusFilter] = useState<string[]>([]);
-  const [ffFilter, setFfFilter] = useState<string[]>([]);
+  const [search, setSearch] = useState(() => urlText("q"));
+  const [statusFilter, setStatusFilter] = useState<string[]>(() => urlList("status"));
+  const [ffFilter, setFfFilter] = useState<string[]>(() => urlList("ff"));
   const [detailsView, setDetailsView] = useState(false);
   // Date printed at the top of a printed page; filled on the client so the
   // server and the browser never disagree.
   const [printDate, setPrintDate] = useState("");
   const [workFilter, setWorkFilter] = useState<string[]>([]);
-  const [mode, setModeState] = useState<ViewMode>("Total");
+  const [mode, setModeState] = useState<ViewMode>(() => {
+    const saved = urlText("mode");
+    return (VIEW_MODES as string[]).includes(saved)
+      ? (saved as ViewMode)
+      : "Total";
+  });
   const [transmittalCategory, setTransmittalCategory] = useState<
     TransmittalCategory[]
   >([]);
@@ -1272,7 +1298,19 @@ export default function HomeRoute() {
     }
   };
   const setDashTab = (next: string) => setMode(next as ViewMode);
+  // Everything that decides what the list shows is mirrored into the URL.
   useEffect(() => {
+    setUrlParams({
+      view: view === "Dashboard" ? null : view,
+      mode: mode === "Total" ? null : mode,
+      status: statusFilter.join(",") || null,
+      ff: ffFilter.join(",") || null,
+      q: search || null,
+    });
+  }, [view, mode, statusFilter, ffFilter, search]);
+  useEffect(() => {
+    // A mode in the URL wins over the last mode used on this device.
+    if (urlText("mode")) return;
     try {
       const saved = window.localStorage.getItem(MODE_STORAGE_KEY);
       if (saved === "Total")
@@ -7231,7 +7269,25 @@ function BuildingTable({
   const [sort, setSort] = useState<{
     key: "building" | "status" | "progress" | "weight";
     direction: "asc" | "desc";
-  }>({ key: "building", direction: "asc" });
+  }>(() => {
+    const key = urlText("sort");
+    const direction = urlText("dir");
+    const keys = ["building", "status", "progress", "weight"];
+    return {
+      key: (keys.includes(key) ? key : "building") as
+        | "building"
+        | "status"
+        | "progress"
+        | "weight",
+      direction: direction === "desc" ? "desc" : "asc",
+    };
+  });
+  useEffect(() => {
+    setUrlParams({
+      sort: sort.key === "building" ? null : sort.key,
+      dir: sort.direction === "asc" ? null : sort.direction,
+    });
+  }, [sort]);
   const sortedBuildings = useMemo(
     () =>
       [...buildings].sort((a, b) => {
