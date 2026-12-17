@@ -636,9 +636,6 @@ const AR_OVERRIDES: Record<string, string> = {
   "Automatic (from activities)": "تلقائي (من الأنشطة)",
   "Status reason (required)": "سبب الحالة (مطلوب)",
   "Has firefighting": "فيه إطفاء",
-  "Show details": "عرض التفاصيل",
-  Compact: "مختصر",
-  "Firefighting units": "وحدات الإطفاء",
   "Firefighting buildings by type": "مباني الإطفاء حسب النوع",
   Firefighting: "الإطفاء",
   "Alarm progress": "تقدم الإنذار",
@@ -7048,11 +7045,69 @@ const FF_DETAIL_LABELS = [
 
 // Every firefighting unit of a building on one line: type, unit name, the four
 // activity values and the unit's own progress. Read-only.
-function UnitsGrid({ building }: { building: Building }) {
+function UnitsGrid({
+  building,
+  compact,
+}: {
+  building: Building;
+  compact?: boolean;
+}) {
   const ff = parseFirefighting(building.notes);
   if (!ff.units.length) return null;
+  if (compact)
+    return (
+      <div className="rounded-lg bg-white px-3 py-1">
+        {ff.units.map((unit, index) => {
+          const value = unitProgressOf(unit, ff.actWeights);
+          return (
+            <div
+              key={unit.id}
+              className={`py-1.5 ${index ? "border-t border-slate-100" : ""}`}
+            >
+              <div className="flex items-center gap-2">
+                <span className="inline-flex shrink-0 items-center rounded-full border border-[#cbdbe4] bg-[#eef4f7] px-2 py-[1px] text-[10px] font-bold text-[#1b3345]">
+                  {unit.type}
+                </span>
+                <span className="min-w-0 flex-1 truncate text-[11px] text-slate-700">
+                  {unit.name}
+                </span>
+                <span className="shrink-0 text-[11px] font-bold tabular-nums text-slate-700">
+                  {pct(value)}
+                </span>
+              </div>
+              <div className="mt-0.5 flex flex-wrap gap-x-3 gap-y-0.5 text-[10px] text-slate-500">
+                <span>
+                  Workshop drawings{" "}
+                  <bdi className="font-semibold tabular-nums text-slate-700">
+                    {unit.progress[0]}
+                  </bdi>
+                </span>
+                <span>
+                  Installation{" "}
+                  <bdi className="font-semibold tabular-nums text-slate-700">
+                    {unit.progress[1]}
+                  </bdi>
+                </span>
+                <span>
+                  Commissioning{" "}
+                  <bdi className="font-semibold tabular-nums text-slate-700">
+                    {unit.progress[2]}
+                  </bdi>
+                </span>
+                <span>
+                  As-built{" "}
+                  <bdi className="font-semibold tabular-nums text-slate-700">
+                    {unit.progress[3]}
+                  </bdi>
+                </span>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    );
   return (
-    <div className="rounded-lg bg-white px-3 pb-1.5 pt-2">
+    <div className="w-full max-w-[860px] rounded-lg bg-white px-3 pb-1.5 pt-2">
       <div
         className="grid items-center gap-x-3 pb-1"
         style={{ gridTemplateColumns: FF_DETAIL_COLUMNS }}
@@ -7308,7 +7363,7 @@ function BuildingTable({
             </div>
             {detailsView && (
               <div className="mt-3">
-                <UnitsGrid building={building} />
+                <UnitsGrid building={building} compact />
               </div>
             )}
           </div>
