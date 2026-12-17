@@ -2021,28 +2021,56 @@ export default function HomeRoute() {
   >("save-building-firefighting", {
     onSuccess: async (_result, variables) => {
       setFirefightingFeedback("");
-      setSelected((current) =>
-        current && current.id === variables.buildingId
-          ? {
-              ...current,
-              notes: variables.types.length
-                ? JSON.stringify({
-                    firefighting: {
-                      types: variables.types,
-                      comment: variables.comment.trim(),
-                      progress: variables.progress,
-                      units: (
-                        variables.units ?? parseFirefighting(current.notes).units
-                      ).filter((u) => variables.types.includes(u.type)),
-                      ...(variables.status
-                        ? { status: variables.status, reason: variables.reason }
-                        : {}),
-                    },
-                  })
-                : "",
-            }
-          : current,
-      );
+      // Merge into the building's existing notes instead of rebuilding them:
+      // the panel code and both ACTIVE/IDLE flags live in the same JSON object
+      // and a firefighting save must leave them untouched.
+      setSelected((current) => {
+        if (!current || current.id !== variables.buildingId) return current;
+        let obj: Record<string, unknown> = {};
+        if (current.notes && current.notes.trim()) {
+          try {
+            const parsed = JSON.parse(current.notes);
+            if (parsed && typeof parsed === "object" && !Array.isArray(parsed))
+              obj = parsed;
+          } catch {
+            obj = {};
+          }
+        }
+        const next: Record<string, unknown> = { ...obj };
+        if (variables.types.length) {
+          const prevFF =
+            obj.firefighting &&
+            typeof obj.firefighting === "object" &&
+            !Array.isArray(obj.firefighting)
+              ? (obj.firefighting as Record<string, unknown>)
+              : {};
+          const nextFF: Record<string, unknown> = {
+            ...prevFF,
+            types: variables.types,
+            comment: variables.comment.trim(),
+            progress: variables.progress,
+          };
+          const units = (
+            variables.units ?? parseFirefighting(current.notes).units
+          ).filter((u) => variables.types.includes(u.type));
+          if (units.length) nextFF.units = units;
+          else delete nextFF.units;
+          if (variables.status) {
+            nextFF.status = variables.status;
+            nextFF.reason = variables.reason;
+          } else {
+            delete nextFF.status;
+            delete nextFF.reason;
+          }
+          next.firefighting = nextFF;
+        } else {
+          delete next.firefighting;
+        }
+        return {
+          ...current,
+          notes: Object.keys(next).length ? JSON.stringify(next) : "",
+        };
+      });
       await dashboard.refetch();
     },
     onError: (error) => setFirefightingFeedback(error.message),
