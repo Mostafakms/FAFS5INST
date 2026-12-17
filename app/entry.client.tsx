@@ -77,9 +77,11 @@ const checkWhenStale = () => {
   void checkForNewBuild();
 };
 
-window.addEventListener("load", checkWhenStale);
-window.addEventListener("focus", checkWhenStale);
-document.addEventListener("visibilitychange", checkWhenStale);
+if (import.meta.env.PROD) {
+  window.addEventListener("load", checkWhenStale);
+  window.addEventListener("focus", checkWhenStale);
+  document.addEventListener("visibilitychange", checkWhenStale);
+}
 
 if ("serviceWorker" in navigator && import.meta.env.PROD) {
   window.addEventListener("load", () => {
