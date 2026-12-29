@@ -769,15 +769,15 @@ function labelBox(text: string, fontSize: number) {
 // Fit residual 0 m on the 76 KML points. Traced building outlines sit a median
 // 5 m (max 19 m) from the transformed KML points.
 const GEO_FIT = {
-  A: 4.9070176766111135,
-  B: -4.41829856146164,
-  C: -276083.78964765323,
-  D: 8.526502500142746,
-  E: 9.46964038438094,
-  F: -2318339.376707291,
+  A: 4.384175928109671,
+  B: -4.336314660787195,
+  C: -204974.03446788964,
+  D: 6.995607457444464,
+  E: 7.072820174877445,
+  F: -1827404.3441205956,
   // metres per 1% of map width / height (for the accuracy circle)
-  metersPerPctX: 20.078497170290515,
-  metersPerPctY: 10.404359250738624,
+  metersPerPctX: 21.23030799319797,
+  metersPerPctY: 13.159871585699644,
 };
 // Orange lines drawn on the map (the 6 FAFS Route lines from the user's KMZ,
 // fitted to the site map with the R(n) points). Points are percent of the map image (x, y).
